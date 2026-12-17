@@ -6,8 +6,11 @@ namespace Lazarus
     /// <summary>Всё, что можно использовать по клавише E: двери, верстак, место отдыха.</summary>
     public interface IInteractable
     {
+        /// <summary>Текст действия для подсказки (без клавиши — она рисуется отдельно).</summary>
         string Prompt { get; }
         Vector3 InteractPosition { get; }
+        /// <summary>Максимальная дистанция от груди игрока до точки взаимодействия.</summary>
+        float InteractRange { get; }
         void Interact();
     }
 
@@ -23,6 +26,22 @@ namespace Lazarus
         public static void Unregister(IInteractable item)
         {
             All.Remove(item);
+        }
+
+        /// <summary>Скопировать все живые объекты в буфер (мёртвые ссылки вычищаются).</summary>
+        public static void Collect(List<IInteractable> buffer)
+        {
+            buffer.Clear();
+            for (int i = All.Count - 1; i >= 0; i--)
+            {
+                IInteractable item = All[i];
+                if (item == null || (item is Object unity && unity == null))
+                {
+                    All.RemoveAt(i);
+                    continue;
+                }
+                buffer.Add(item);
+            }
         }
 
         public static IInteractable Nearest(Vector3 position, float maxDistance)
@@ -59,8 +78,9 @@ namespace Lazarus
         private bool open;
         private float progress;
 
-        public string Prompt => open ? "[E] Закрыть дверь" : "[E] Открыть дверь";
-        public Vector3 InteractPosition => transform.position;
+        public string Prompt => open ? "Закрыть дверь" : "Открыть дверь";
+        public Vector3 InteractPosition => transform.position + Vector3.up * 1.05f;
+        public float InteractRange => 1.1f;
         public bool IsOpen => open;
 
         public void AddHinge(Transform hinge, float angle)
@@ -119,8 +139,9 @@ namespace Lazarus
     /// <summary>Торговец в ларьке лагеря: открывает HUD с апгрейдом, патронами и покупкой скинов.</summary>
     public class StallTrader : MonoBehaviour, IInteractable
     {
-        public string Prompt => "[E] Говорить с торговцем";
+        public string Prompt => "Говорить с торговцем";
         public Vector3 InteractPosition => transform.position + Vector3.up * 1.25f;
+        public float InteractRange => 2f;
 
         private void OnEnable()
         {
@@ -141,8 +162,9 @@ namespace Lazarus
     /// <summary>Совместимость со старым именем: точка взаимодействия торговца в лагере.</summary>
     public class WorkbenchStation : MonoBehaviour, IInteractable
     {
-        public string Prompt => "[E] Говорить с торговцем";
+        public string Prompt => "Говорить с торговцем";
         public Vector3 InteractPosition => transform.position + Vector3.up * 1f;
+        public float InteractRange => 2f;
 
         private void OnEnable()
         {
@@ -173,11 +195,12 @@ namespace Lazarus
                 float left = nextRest - Time.time;
                 if (left > 0f)
                     return "Костёр: передышка через " + Mathf.CeilToInt(left) + " с";
-                return "[E] Перекантоваться у костра (лечение)";
+                return "Перекантоваться у костра (лечение)";
             }
         }
 
         public Vector3 InteractPosition => transform.position + Vector3.up * 0.4f;
+        public float InteractRange => 2f;
 
         private void OnEnable()
         {

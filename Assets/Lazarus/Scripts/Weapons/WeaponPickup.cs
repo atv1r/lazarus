@@ -31,11 +31,28 @@ namespace Lazarus
         public int ammoAmount;
         public string skinId;
 
+        /// <summary>Сохранённые магазин, запас и уровень улучшения (выброшенное оружие и витрина кейса).</summary>
+        [System.NonSerialized] public bool hasStoredState;
+        [System.NonSerialized] public int storedMag;
+        [System.NonSerialized] public int storedReserve;
+        [System.NonSerialized] public int storedLevel;
+
+        /// <summary>Оружие на витрине кейса: парит без подставки и покачивания, позицией управляет кейс.</summary>
+        [System.NonSerialized] public bool showcase;
+        [System.NonSerialized] public float showcaseScale = 1f;
+        [System.NonSerialized] public System.Action onCollected;
+
         private Transform model;
         private Vector3 basePosition;
         private float phase;
         private bool focused;
         private float focusBlend;
+
+        public void SetBasePosition(Vector3 position)
+        {
+            basePosition = position;
+            transform.position = position;
+        }
 
         public void SetFocused(bool value)
         {
@@ -55,11 +72,11 @@ namespace Lazarus
             get
             {
                 if (isAmmo)
-                    return "[E] взять патроны +" + ammoAmount + " (" + (def != null ? def.displayName : "универсальные") + ")";
-                if (def == null) return "[E] взять оружие";
+                    return "Взять патроны +" + ammoAmount + " (" + (def != null ? def.displayName : "универсальные") + ")";
+                if (def == null) return "Взять оружие";
                 WeaponSkin skin = WeaponSkins.Get(skinId);
                 string suffix = skin != null && skin.id != "standard" ? " · скин «" + skin.displayName + "»" : "";
-                return "[E] взять " + def.displayName + suffix;
+                return "Взять " + def.displayName + suffix;
             }
         }
 
@@ -76,7 +93,7 @@ namespace Lazarus
 
         private void Start()
         {
-            basePosition = transform.position;
+            if (!showcase) basePosition = transform.position;
             phase = Random.Range(0f, 6f);
         }
 
@@ -84,12 +101,20 @@ namespace Lazarus
         {
             if (model == null) return;
 
-            model.Rotate(Vector3.up, 58f * Time.deltaTime, Space.World);
-            float y = basePosition.y + Mathf.Sin(Time.time * 2f + phase) * 0.07f;
-            transform.position = new Vector3(basePosition.x, y, basePosition.z);
+            model.Rotate(Vector3.up, (showcase ? 46f : 58f) * Time.deltaTime, Space.World);
+            if (showcase)
+            {
+                transform.position = basePosition;
+            }
+            else
+            {
+                float y = basePosition.y + Mathf.Sin(Time.time * 2f + phase) * 0.07f;
+                transform.position = new Vector3(basePosition.x, y, basePosition.z);
+            }
 
             focusBlend = Mathf.MoveTowards(focusBlend, focused ? 1f : 0f, Time.deltaTime * 6f);
-            model.localScale = Vector3.one * Mathf.Lerp(1f, 1.08f, focusBlend);
+            float scale = (showcase ? showcaseScale : 1f) * Mathf.Lerp(1f, 1.08f, focusBlend);
+            model.localScale = Vector3.one * scale;
         }
 
         public void Collect()
@@ -100,11 +125,17 @@ namespace Lazarus
             }
             else if (def != null)
             {
-                Game.Weapons?.Equip(def, skinId);
+                // Выброшенное оружие сохраняет реальный боезапас и уровень улучшения:
+                // при подборе патроны не восстанавливаются «из воздуха».
+                if (hasStoredState) Game.Weapons?.Equip(def, skinId, storedMag, storedReserve, storedLevel);
+                else Game.Weapons?.Equip(def, skinId);
             }
 
-            Game.Message(isAmmo ? "Патроны подобраны" : "Оружие подобрано: " + def.displayName);
+            Game.Message(isAmmo ? "Патроны подобраны" : "Оружие подобрано: " + (def != null ? def.displayName : "—"));
+            System.Action callback = onCollected;
+            onCollected = null;
             Destroy(gameObject);
+            callback?.Invoke();
         }
 
         public static WeaponPickup Nearest(Vector3 position, float maxDistance)
@@ -132,6 +163,24 @@ namespace Lazarus
             return CreateInternal(position, definition, ammo, amount, skin);
         }
 
+        /// <summary>Оружие на витрине кейса: парит над кейсом, пока игрок не заберёт его за 30 секунд.</summary>
+        public static WeaponPickup CreateShowcase(Vector3 position, WeaponDef definition, float scaleMultiplier = 1f,
+            string forcedSkin = null)
+        {
+            if (definition == null) return null;
+            string skin = string.IsNullOrEmpty(forcedSkin) ? "standard" : forcedSkin;
+            WeaponPickup pickup = CreateInternal(position, definition, false, 0, skin, true);
+            pickup.showcase = true;
+            pickup.showcaseScale = Mathf.Max(0.2f, scaleMultiplier);
+            pickup.hasStoredState = true;
+            pickup.storedMag = definition.magazine;
+            pickup.storedReserve = definition.startReserve;
+            pickup.storedLevel = 0;
+            pickup.basePosition = position;
+            pickup.transform.position = position;
+            return pickup;
+        }
+
         public static void Drop(Vector3 position, WeaponDef definition)
         {
             Drop(position, definition, null);
@@ -139,22 +188,37 @@ namespace Lazarus
 
         public static void Drop(Vector3 position, WeaponDef definition, string skinId)
         {
-            if (string.IsNullOrEmpty(skinId)) skinId = "standard";
-            WeaponPickup pickup = CreateInternal(position, definition, false, 0, skinId);
-            pickup.transform.position = new Vector3(position.x, 0.45f, position.z);
+            if (definition == null) return;
+            Drop(position, definition, skinId, definition.magazine, definition.startReserve, 0);
         }
 
-        private static WeaponPickup CreateInternal(Vector3 position, WeaponDef definition, bool ammo, int amount, string skinId)
+        /// <summary>Выбросить оружие с реальным состоянием: магазин, запас и уровень улучшения.</summary>
+        public static WeaponPickup Drop(Vector3 position, WeaponDef definition, string skinId, int mag, int reserve, int level)
+        {
+            if (definition == null) return null;
+            if (string.IsNullOrEmpty(skinId)) skinId = "standard";
+            WeaponPickup pickup = CreateInternal(position, definition, false, 0, skinId);
+            pickup.transform.position = new Vector3(position.x, position.y + 0.45f, position.z);
+            pickup.hasStoredState = true;
+            pickup.storedMag = Mathf.Max(0, mag);
+            pickup.storedReserve = Mathf.Max(0, reserve);
+            pickup.storedLevel = Mathf.Clamp(level, 0, 3);
+            return pickup;
+        }
+
+        private static WeaponPickup CreateInternal(Vector3 position, WeaponDef definition, bool ammo, int amount,
+            string skinId, bool showcase = false)
         {
             if (!ammo && string.IsNullOrEmpty(skinId)) skinId = "standard";
-            var go = new GameObject(ammo ? "Ammo" : "Weapon · " + definition.displayName);
-            go.transform.position = position + Vector3.up * 0.6f;
+            var go = new GameObject(ammo ? "Ammo" : "Weapon · " + (definition != null ? definition.displayName : "—"));
+            go.transform.position = position + (showcase ? Vector3.zero : Vector3.up * 0.6f);
 
             var pickup = go.AddComponent<WeaponPickup>();
             pickup.def = definition;
             pickup.isAmmo = ammo;
             pickup.ammoAmount = amount;
             pickup.skinId = skinId;
+            pickup.showcase = showcase;
             pickup.BuildVisual(definition);
             return pickup;
         }
@@ -230,11 +294,14 @@ namespace Lazarus
                 weaponModel.localScale = Vector3.one * scale;
                 weaponModel.localPosition = new Vector3(-center * scale, -0.055f * scale, 0f);
 
-                // Небольшая подставка-козлы, чтобы ствол не висел в воздухе.
-                Material standMat = Game.Materials.SkinMat("pickup_stand", new Color(0.16f, 0.15f, 0.14f), null, 0.3f, 0.25f);
-                Part(PrimitiveType.Cube, "StandBase", new Vector3(0f, -0.13f, 0f), new Vector3(0.32f, 0.025f, 0.16f), Vector3.zero, standMat);
-                Part(PrimitiveType.Cube, "StandPostL", new Vector3(-0.12f, -0.065f, 0f), new Vector3(0.025f, 0.12f, 0.05f), Vector3.zero, standMat);
-                Part(PrimitiveType.Cube, "StandPostR", new Vector3(0.12f, -0.065f, 0f), new Vector3(0.025f, 0.12f, 0.05f), Vector3.zero, standMat);
+                // На витрине кейса подставка не нужна — ствол парит в воздухе.
+                if (!showcase)
+                {
+                    Material standMat = Game.Materials.SkinMat("pickup_stand", new Color(0.16f, 0.15f, 0.14f), null, 0.3f, 0.25f);
+                    Part(PrimitiveType.Cube, "StandBase", new Vector3(0f, -0.13f, 0f), new Vector3(0.32f, 0.025f, 0.16f), Vector3.zero, standMat);
+                    Part(PrimitiveType.Cube, "StandPostL", new Vector3(-0.12f, -0.065f, 0f), new Vector3(0.025f, 0.12f, 0.05f), Vector3.zero, standMat);
+                    Part(PrimitiveType.Cube, "StandPostR", new Vector3(0.12f, -0.065f, 0f), new Vector3(0.025f, 0.12f, 0.05f), Vector3.zero, standMat);
+                }
             }
         }
 

@@ -10,7 +10,7 @@ namespace Lazarus
 
         public int amount = 10;
 
-        public string PromptText => "[E] взять металлолом +" + amount;
+        public string PromptText => "Взять металлолом +" + amount;
 
         private void OnEnable()
         {

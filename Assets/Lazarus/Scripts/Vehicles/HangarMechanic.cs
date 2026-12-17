@@ -5,8 +5,9 @@ namespace Lazarus
     /// <summary>Механик в ангаре у дороги: открывает HUD улучшений дома на колёсах.</summary>
     public class HangarMechanic : MonoBehaviour, IInteractable
     {
-        public string Prompt => "[E] Механик: улучшить дом на колёсах";
+        public string Prompt => "Улучшить дом на колёсах";
         public Vector3 InteractPosition => transform.position + Vector3.up * 1.25f;
+        public float InteractRange => 2.2f;
 
         private void OnEnable()
         {

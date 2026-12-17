@@ -177,21 +177,24 @@ namespace Lazarus
             kneeR = Node("KneeR", hipR, new Vector3(0f, -0.43f, 0f));
 
             // Коллайдеры на узлах: по ним стреляют, они же работают в регдолле.
-            BoxCol(hips, new Vector3(0f, -0.03f, 0f), new Vector3(0.34f * bulk, 0.21f, 0.24f * bulk));
-            BoxCol(spine, new Vector3(0f, 0.10f, 0f), new Vector3(0.31f * bulk, 0.22f, 0.22f * bulk));
-            BoxCol(chest, new Vector3(0f, 0.13f, 0f), new Vector3(0.43f * bulk, 0.30f, 0.27f * bulk));
-            BoxCol(neck, new Vector3(0f, 0.04f, 0.01f), new Vector3(0.12f, 0.11f, 0.12f));
+            // Размеры подобраны по реальной геометрии частей тела (с учётом bulk), чтобы
+            // попадание засчитывалось по всей фигуре: макушка/челюсть, плечи, кисти, пальцы и стопы.
+            BoxCol(hips, new Vector3(0f, -0.02f, 0f), new Vector3(0.38f * bulk + 0.04f, 0.25f, 0.28f * bulk + 0.03f));
+            BoxCol(spine, new Vector3(0f, 0.105f, 0f), new Vector3(0.30f * bulk + 0.08f, 0.24f, 0.22f * bulk + 0.05f));
+            BoxCol(chest, new Vector3(0f, 0.155f, 0f), new Vector3(0.40f * bulk + 0.10f, 0.35f, 0.25f * bulk + 0.06f));
+            BoxCol(neck, new Vector3(0f, 0.045f, 0.008f), new Vector3(0.16f, 0.14f, 0.16f));
+            // Имя объекта Head важно для регистрации хедшота в WeaponController.
             var headCol = head.gameObject.AddComponent<SphereCollider>();
-            headCol.center = new Vector3(0f, 0.125f, 0.01f);
-            headCol.radius = 0.115f;
-            BoxCol(shoulderL, new Vector3(0f, -0.15f, 0f), new Vector3(0.12f * bulk, 0.31f, 0.14f * bulk));
-            BoxCol(shoulderR, new Vector3(0f, -0.15f, 0f), new Vector3(0.12f * bulk, 0.31f, 0.14f * bulk));
-            BoxCol(elbowL, new Vector3(0f, -0.17f, 0f), new Vector3(0.105f * bulk, 0.35f, 0.11f * bulk));
-            BoxCol(elbowR, new Vector3(0f, -0.17f, 0f), new Vector3(0.105f * bulk, 0.35f, 0.11f * bulk));
-            BoxCol(hipL, new Vector3(0f, -0.215f, 0f), new Vector3(0.16f * bulk, 0.44f, 0.18f * bulk));
-            BoxCol(hipR, new Vector3(0f, -0.215f, 0f), new Vector3(0.16f * bulk, 0.44f, 0.18f * bulk));
-            BoxCol(kneeL, new Vector3(0f, -0.20f, 0.03f), new Vector3(0.13f * bulk, 0.44f, 0.28f * bulk));
-            BoxCol(kneeR, new Vector3(0f, -0.20f, 0.03f), new Vector3(0.13f * bulk, 0.44f, 0.28f * bulk));
+            headCol.center = new Vector3(0f, 0.14f, 0.015f);
+            headCol.radius = 0.16f;
+            BoxCol(shoulderL, new Vector3(0f, -0.125f, 0f), new Vector3(0.17f * bulk + 0.02f, 0.41f, 0.18f * bulk + 0.02f));
+            BoxCol(shoulderR, new Vector3(0f, -0.125f, 0f), new Vector3(0.17f * bulk + 0.02f, 0.41f, 0.18f * bulk + 0.02f));
+            BoxCol(elbowL, new Vector3(0f, -0.255f, 0.02f), new Vector3(0.13f * bulk + 0.03f, 0.55f, 0.16f * bulk + 0.08f));
+            BoxCol(elbowR, new Vector3(0f, -0.255f, 0.02f), new Vector3(0.13f * bulk + 0.03f, 0.55f, 0.16f * bulk + 0.08f));
+            BoxCol(hipL, new Vector3(0f, -0.19f, 0f), new Vector3(0.17f * bulk + 0.08f, 0.52f, 0.19f * bulk + 0.08f));
+            BoxCol(hipR, new Vector3(0f, -0.19f, 0f), new Vector3(0.17f * bulk + 0.08f, 0.52f, 0.19f * bulk + 0.08f));
+            BoxCol(kneeL, new Vector3(0f, -0.215f, 0.04f), new Vector3(0.15f * bulk + 0.04f, 0.54f, 0.22f * bulk + 0.22f));
+            BoxCol(kneeR, new Vector3(0f, -0.215f, 0.04f), new Vector3(0.15f * bulk + 0.04f, 0.54f, 0.22f * bulk + 0.22f));
 
             // --- таз и пояс ---
             Prim(hips, PrimitiveType.Cube, "Pelvis", new Vector3(0f, -0.025f, 0f),
@@ -1195,8 +1198,10 @@ namespace Lazarus
             foreach (var rb in bodies)
             {
                 if (rb == null) continue;
-                var col = rb.GetComponent<Collider>();
-                if (col != null) cols.Add(col);
+                // На узле может быть несколько коллайдеров — игнорируем столкновения между всеми.
+                var nodeCols = rb.GetComponents<Collider>();
+                for (int c = 0; c < nodeCols.Length; c++)
+                    if (nodeCols[c] != null) cols.Add(nodeCols[c]);
             }
             for (int i = 0; i < cols.Count; i++)
                 for (int j = i + 1; j < cols.Count; j++)

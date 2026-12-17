@@ -154,9 +154,11 @@ namespace Lazarus
 
             if (Game.Player != null)
             {
-                Vector3 exitWorld = transform.TransformPoint(seat.exitLocal);
-                exitWorld.y = SampleGround(exitWorld.x, exitWorld.z) + 0.08f;
-                float exitYaw = transform.eulerAngles.y + (seat.exitLocal.x >= 0f ? 90f : -90f);
+                // Выходим внутрь салона, в свободное место на полу кабины перед своим сиденьем.
+                // Высота берётся из локальной точки (пол кабины), без привязки к рельефу под машиной.
+                Transform frame = body != null ? body : transform;
+                Vector3 exitWorld = frame.TransformPoint(seat.exitLocal);
+                float exitYaw = transform.eulerAngles.y + seat.exitYawOffset;
                 Game.Player.Teleport(exitWorld, exitYaw, 0f);
                 Game.Player.SetControlEnabled(true);
             }
@@ -600,11 +602,11 @@ namespace Lazarus
             if (seatedSeat.kind == RvSeatKind.Driver)
             {
                 string speedText = "   ·   " + Mathf.RoundToInt(Mathf.Abs(speed) * 3.6f) + " км/ч";
-                Game.Hud.SetPrompt("W/S — вперёд/назад · A/D — руль · Пробел — тормоз · E — выйти" + speedText);
+                Game.Hud.SetHint("W/S — вперёд/назад · A/D — руль · Пробел — тормоз · E — выйти" + speedText);
             }
             else
             {
-                Game.Hud.SetPrompt("Пассажир · E — выйти из дома на колёсах");
+                Game.Hud.SetHint("Пассажир · E — выйти из дома на колёсах");
             }
         }
     }

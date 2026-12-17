@@ -16,8 +16,11 @@ namespace Lazarus
         /// <summary>Смещение глаз от точки сиденья (точка сиденья стоит на полу кабины).</summary>
         public Vector3 eyeOffset = new Vector3(0f, 1.97f, -0.08f);
 
-        /// <summary>Точка выхода из транспорта в локальных координатах корпуса RV.</summary>
-        public Vector3 exitLocal = new Vector3(3.05f, 0f, 3.42f);
+        /// <summary>Точка выхода из транспорта в локальных координатах корпуса RV (рядом с сиденьем внутри салона).</summary>
+        public Vector3 exitLocal = new Vector3(0.72f, 0.81f, 2.72f);
+
+        /// <summary>Поворот камеры при выходе относительно корпуса RV (180 — лицом к салону и перегородке).</summary>
+        public float exitYawOffset = 180f;
 
         public bool Occupied { get; set; }
 
@@ -27,12 +30,13 @@ namespace Lazarus
             {
                 if (Occupied) return string.Empty;
                 return kind == RvSeatKind.Driver
-                    ? "[E] Сесть за руль дома на колёсах"
-                    : "[E] Сесть на пассажирское сиденье";
+                    ? "Сесть за руль"
+                    : "Сесть на пассажирское сиденье";
             }
         }
 
         public Vector3 InteractPosition => transform.position + Vector3.up * 0.55f;
+        public float InteractRange => 1.5f;
 
         private void OnEnable()
         {

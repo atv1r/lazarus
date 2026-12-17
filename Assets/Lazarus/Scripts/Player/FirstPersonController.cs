@@ -26,6 +26,21 @@ namespace Lazarus
         private float bobTime;
         private bool controlEnabled = true;
 
+        // Кинематографичная камера (3D-рулетка кейса): плавно уводит камеру от игрока и возвращает обратно.
+        private bool cinemaHold;
+        private float cinemaBlend;
+        private float cinemaBlendSpeed = 2f;
+        private Vector3 cinemaPos;
+        private Quaternion cinemaRot = Quaternion.identity;
+        private float cinemaFov = 75f;
+        private Vector3 cinemaFromPos;
+        private Quaternion cinemaFromRot = Quaternion.identity;
+        private float cinemaFromFov = 75f;
+        private const float PlayerFov = 75f;
+
+        /// <summary>Камера сейчас управляется кинематографичным планом (включая плавный переход).</summary>
+        public bool CinematicActive => cinemaHold || cinemaBlend > 0.001f;
+
         /// <summary>Свободное управление персонажем (не отключено посадкой в транспорт).</summary>
         public bool ControlEnabled => controlEnabled;
 
@@ -103,6 +118,113 @@ namespace Lazarus
             {
                 verticalVelocity = 0f;
                 recoil = 0f;
+            }
+        }
+
+        /// <summary>Начать кинематографичный план: плавно перевести камеру в мировую точку и удерживать её.</summary>
+        public void BeginCinematic(Vector3 worldPos, Quaternion worldRot, float fov, float blendSeconds)
+        {
+            if (viewCamera == null) return;
+            if (!cinemaHold)
+            {
+                cinemaFromPos = viewCamera.transform.position;
+                cinemaFromRot = viewCamera.transform.rotation;
+                cinemaFromFov = viewCamera.fieldOfView;
+            }
+            cinemaPos = worldPos;
+            cinemaRot = worldRot;
+            cinemaFov = fov;
+            cinemaHold = true;
+            cinemaBlendSpeed = 1f / Mathf.Max(0.05f, blendSeconds);
+        }
+
+        /// <summary>Обновить целевую точку плана (например, кейс переехал после джокера).</summary>
+        public void UpdateCinematic(Vector3 worldPos, Quaternion worldRot, float fov)
+        {
+            cinemaPos = worldPos;
+            cinemaRot = worldRot;
+            cinemaFov = fov;
+        }
+
+        /// <summary>Резко перевести план на новую точку с коротким сглаживанием (телепорт кейса).</summary>
+        public void RetargetCinematic(Vector3 worldPos, Quaternion worldRot, float fov, float blendSeconds)
+        {
+            if (viewCamera == null) return;
+            cinemaFromPos = viewCamera.transform.position;
+            cinemaFromRot = viewCamera.transform.rotation;
+            cinemaFromFov = viewCamera.fieldOfView;
+            cinemaPos = worldPos;
+            cinemaRot = worldRot;
+            cinemaFov = fov;
+            cinemaHold = true;
+            cinemaBlend = 0f;
+            cinemaBlendSpeed = 1f / Mathf.Max(0.05f, blendSeconds);
+        }
+
+        /// <summary>Завершить план и плавно вернуть камеру игроку.</summary>
+        public void EndCinematic(float blendSeconds)
+        {
+            if (!cinemaHold) return;
+            if (viewCamera != null)
+            {
+                cinemaFromPos = viewCamera.transform.position;
+                cinemaFromRot = viewCamera.transform.rotation;
+                cinemaFromFov = viewCamera.fieldOfView;
+            }
+            cinemaHold = false;
+            cinemaBlendSpeed = 1f / Mathf.Max(0.02f, blendSeconds);
+        }
+
+        /// <summary>Мгновенно вернуть камеру игроку (отключение кейса, телепорт).</summary>
+        public void ResetCinematic()
+        {
+            cinemaHold = false;
+            cinemaBlend = 0f;
+            if (viewCamera != null)
+            {
+                viewCamera.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+                viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                viewCamera.fieldOfView = PlayerFov;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (viewCamera == null) return;
+
+            if (cinemaHold) cinemaBlend = Mathf.MoveTowards(cinemaBlend, 1f, Time.unscaledDeltaTime * cinemaBlendSpeed);
+            else if (cinemaBlend > 0f) cinemaBlend = Mathf.MoveTowards(cinemaBlend, 0f, Time.unscaledDeltaTime * cinemaBlendSpeed);
+            else return;
+
+            float k = Mathf.SmoothStep(0f, 1f, cinemaBlend);
+            Vector3 playerPos = transform.TransformPoint(new Vector3(0f, 1.62f, 0f));
+            Quaternion playerRot = transform.rotation * Quaternion.Euler(pitch, 0f, 0f);
+
+            Vector3 pos;
+            Quaternion rot;
+            float fov;
+            if (cinemaHold)
+            {
+                pos = Vector3.Lerp(cinemaFromPos, cinemaPos, k);
+                rot = Quaternion.Slerp(cinemaFromRot, cinemaRot, k);
+                fov = Mathf.Lerp(cinemaFromFov, cinemaFov, k);
+            }
+            else
+            {
+                float w = 1f - k;
+                pos = Vector3.Lerp(cinemaFromPos, playerPos, w);
+                rot = Quaternion.Slerp(cinemaFromRot, playerRot, w);
+                fov = Mathf.Lerp(cinemaFromFov, PlayerFov, w);
+            }
+
+            viewCamera.transform.SetPositionAndRotation(pos, rot);
+            viewCamera.fieldOfView = fov;
+
+            if (!cinemaHold && cinemaBlend <= 0.001f)
+            {
+                viewCamera.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+                viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                viewCamera.fieldOfView = PlayerFov;
             }
         }
 
@@ -186,7 +308,7 @@ namespace Lazarus
             float bob = Mathf.Sin(bobTime) * 0.018f * (input.sqrMagnitude > 0.01f ? 1f : 0f);
             recoil = Mathf.Lerp(recoil, 0f, Time.deltaTime * 9f);
 
-            if (viewCamera != null)
+            if (viewCamera != null && !CinematicActive)
             {
                 viewCamera.transform.localPosition = new Vector3(0f, 1.62f + bob, 0f);
                 viewCamera.transform.localRotation = Quaternion.Euler(pitch - recoil, 0f, 0f);

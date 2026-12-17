@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,38 +14,25 @@ namespace Lazarus
     }
 
     /// <summary>
-    /// Экран рулетки кейса: горизонтальная лента с призами раскручивается и останавливается
-    /// на заранее выпавшем предмете. Работает на unscaled-времени, игрок в это время не управляет персонажем.
+    /// Тонкий верхний баннер рулетки кейса и координатор прокрутки.
+    /// Сама 3D-рулетка (открытие крышки, вылет и смена оружия, остановка над кейсом,
+    /// 30 секунд на выбор, карта джокера и переезд кейса) живёт в <see cref="LootCase"/>.
+    /// IsOpen блокирует управление игроком только во время прокрутки и сцены джокера;
+    /// на 30-секундной фазе выбора игрок свободно двигается и может забрать оружие.
     /// </summary>
     public class RouletteUI : MonoBehaviour
     {
         public static bool IsOpen { get; private set; }
 
-        private const int CardCount = 40;
-        private const int WinIndex = 31;
-        private const float CardWidth = 150f;
-        private const float CardHeight = 178f;
-        private const float CardSpacing = 162f;
-        private const float SpinDuration = 4.4f;
-        private const float ResultHold = 1.3f;
-
         private GameObject root;
-        private RectTransform strip;
+        private Image accentBar;
+        private Image accentEdge;
+        private Text titleText;
         private Text subtitleText;
-        private Text resultText;
-        private Image markerLeft;
-        private Image markerRight;
-
-        private readonly List<GameObject> cards = new List<GameObject>();
-        private RectTransform winCard;
 
         private RoulettePrize prize;
         private System.Action onFinished;
-        private float startX;
-        private float targetX;
-        private float spinElapsed;
-        private float holdElapsed;
-        private int phase; // 0 — закрыто, 1 — крутится, 2 — показ результата
+        private int phase; // 0 — закрыто, 1 — крутится 3D-рулетка, 2 — результат показан
 
         private void Awake()
         {
@@ -55,7 +41,7 @@ namespace Lazarus
 
         private void OnDisable()
         {
-            if (IsOpen) IsOpen = false;
+            IsOpen = false;
         }
 
         private void Build()
@@ -75,59 +61,23 @@ namespace Lazarus
 
             Transform ui = canvasGo.transform;
 
-            Image dim = Panel("Dim", ui, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
-                new Color(0f, 0f, 0f, 0.68f));
-            dim.rectTransform.anchorMin = Vector2.zero;
-            dim.rectTransform.anchorMax = Vector2.one;
-            dim.rectTransform.offsetMin = Vector2.zero;
-            dim.rectTransform.offsetMax = Vector2.zero;
+            // Только компактный баннер сверху по центру: обзор 3D-рулетки и мира не перекрывается.
+            Color gold = new Color(1f, 0.82f, 0.4f);
+            Image banner = Panel("Banner", ui, new Vector2(0.5f, 1f),
+                new Vector2(-440f, -116f), new Vector2(440f, -20f), new Color(0.045f, 0.05f, 0.065f, 0.88f));
 
-            Image panel = Panel("Panel", ui, new Vector2(0.5f, 0.5f),
-                new Vector2(-620f, -300f), new Vector2(620f, 300f), new Color(0.055f, 0.06f, 0.075f, 0.97f));
+            accentBar = Panel("AccentBar", banner.transform, new Vector2(0.5f, 0f),
+                new Vector2(-440f, 0f), new Vector2(440f, 5f), gold);
+            accentEdge = Panel("AccentEdge", banner.transform, new Vector2(0f, 0.5f),
+                new Vector2(0f, -48f), new Vector2(6f, 48f), gold);
 
-            Panel("StripeTop", panel.transform, new Vector2(0.5f, 0.5f),
-                new Vector2(-590f, 280f), new Vector2(590f, 285f), new Color(1f, 0.72f, 0.25f, 0.95f));
-            Panel("StripeBottom", panel.transform, new Vector2(0.5f, 0.5f),
-                new Vector2(-590f, -285f), new Vector2(590f, -280f), new Color(1f, 0.72f, 0.25f, 0.95f));
+            titleText = Label("Title", banner.transform, new Vector2(0.5f, 0.5f),
+                new Vector2(-420f, 8f), new Vector2(420f, 42f), 26, gold, TextAnchor.MiddleCenter, string.Empty);
+            titleText.fontStyle = FontStyle.Bold;
 
-            Label("Title", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(-560f, 226f),
-                new Vector2(560f, 278f), 38, new Color(1f, 0.82f, 0.4f), TextAnchor.MiddleCenter,
-                "КЕЙС LAZARUS · РУЛЕТКА");
-
-            subtitleText = Label("Subtitle", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(-560f, 190f),
-                new Vector2(560f, 224f), 20, new Color(0.78f, 0.84f, 0.9f), TextAnchor.MiddleCenter, string.Empty);
-
-            // Окно ленты с маской: карточки уезжают за его пределы.
-            Image viewport = Panel("Viewport", panel.transform, new Vector2(0.5f, 0.5f),
-                new Vector2(-560f, -24f), new Vector2(560f, 160f), new Color(0.03f, 0.035f, 0.05f, 1f));
-            viewport.gameObject.AddComponent<RectMask2D>();
-
-            var stripGo = new GameObject("Strip", typeof(RectTransform));
-            stripGo.transform.SetParent(viewport.transform, false);
-            strip = (RectTransform)stripGo.transform;
-            strip.anchorMin = new Vector2(0.5f, 0.5f);
-            strip.anchorMax = new Vector2(0.5f, 0.5f);
-            strip.pivot = new Vector2(0.5f, 0.5f);
-            strip.sizeDelta = new Vector2(0f, 0f);
-            strip.anchoredPosition = Vector2.zero;
-
-            // Указатель по центру окна (вне маски, поэтому рисуется поверх краёв окна).
-            markerLeft = Panel("MarkerLeft", panel.transform, new Vector2(0.5f, 0.5f),
-                new Vector2(-4f, -32f), new Vector2(-1f, 168f), new Color(1f, 0.82f, 0.35f, 0.95f));
-            markerRight = Panel("MarkerRight", panel.transform, new Vector2(0.5f, 0.5f),
-                new Vector2(1f, -32f), new Vector2(4f, 168f), new Color(1f, 0.82f, 0.35f, 0.95f));
-            Label("PointerTop", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(-22f, 160f),
-                new Vector2(22f, 190f), 24, new Color(1f, 0.82f, 0.35f), TextAnchor.MiddleCenter, "▼");
-            Label("PointerBottom", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(-22f, -54f),
-                new Vector2(22f, -24f), 24, new Color(1f, 0.82f, 0.35f), TextAnchor.MiddleCenter, "▲");
-
-            resultText = Label("Result", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(-560f, -146f),
-                new Vector2(560f, -74f), 28, Color.white, TextAnchor.MiddleCenter, string.Empty);
-            resultText.fontStyle = FontStyle.Bold;
-
-            Label("Hint", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(-560f, -252f),
-                new Vector2(560f, -214f), 20, new Color(0.68f, 0.75f, 0.82f), TextAnchor.MiddleCenter,
-                "Шансы редкого оружия растут с каждым раундом · ДЖОКЕР переселяет кейс к другому дому");
+            subtitleText = Label("Subtitle", banner.transform, new Vector2(0.5f, 0.5f),
+                new Vector2(-420f, -32f), new Vector2(420f, 2f), 18, new Color(0.86f, 0.9f, 0.95f),
+                TextAnchor.MiddleCenter, string.Empty);
 
             root = canvasGo;
             root.SetActive(false);
@@ -172,87 +122,82 @@ namespace Lazarus
             return text;
         }
 
+        /// <summary>Запустить прокрутку: баннер сверху и 3D-анимация в LootCase.</summary>
         public void BeginSpin(RoulettePrize result, int round, int price, System.Action finished)
         {
-            if (root == null) return;
+            if (root == null || IsOpen) return;
 
             prize = result;
             onFinished = finished;
-            IsOpen = true;
             phase = 1;
-            spinElapsed = 0f;
-            holdElapsed = 0f;
-
-            subtitleText.text = "Раунд " + Mathf.Max(1, round) + "   ·   ставка " + price + " монет";
-            resultText.text = "Крутим рулетку…";
-            resultText.color = new Color(0.9f, 0.94f, 1f, 1f);
-
-            RebuildCards(round);
-
-            startX = CardSpacing * 1.5f;
-            float jitter = Random.Range(-CardWidth * 0.18f, CardWidth * 0.18f);
-            targetX = -WinIndex * CardSpacing + jitter;
-            strip.anchoredPosition = new Vector2(startX, 0f);
-
+            IsOpen = true;
             root.SetActive(true);
+
+            int r = Mathf.Max(1, round);
+            SetBanner("КЕЙС LAZARUS · 3D-РУЛЕТКА",
+                "Раунд " + r + "  ·  ставка " + price + " монет  ·  крутим…", new Color(1f, 0.82f, 0.4f));
+
+            LootCase lootCase = LootCase.Instance;
+            if (lootCase != null)
+                lootCase.BeginRouletteSpin(result, round, price, OnSpinEnded);
+            else
+                OnSpinEnded();
         }
 
-        private void RebuildCards(int round)
+        private void OnSpinEnded()
         {
-            for (int i = 0; i < cards.Count; i++)
-            {
-                if (cards[i] == null) continue;
-                cards[i].SetActive(false);
-                Destroy(cards[i]);
-            }
-            cards.Clear();
-            winCard = null;
+            if (phase != 1) return;
+            phase = 2;
 
-            for (int i = 0; i < CardCount; i++)
+            if (prize.joker)
             {
-                RoulettePrize cardPrize = i == WinIndex ? prize : LootCase.Roll(round);
-                RectTransform card = CreateCard(strip, cardPrize, i);
-                cards.Add(card.gameObject);
-                if (i == WinIndex) winCard = card;
+                SetBanner("ДЖОКЕР!", "Легендарное оружие! Кейс загорается красным и переезжает…", prize.Color);
             }
+            else
+            {
+                string rarity = WeaponDatabase.RarityName(prize.rarity).ToUpperInvariant();
+                SetBanner("ВЫПАЛО: [" + rarity + "] " + (prize.def != null ? prize.def.displayName : "—"),
+                    "Забери оружие из кейса за 30 секунд", prize.Color);
+            }
+
+            System.Action callback = onFinished;
+            onFinished = null;
+            callback?.Invoke();
         }
 
-        private RectTransform CreateCard(Transform parent, RoulettePrize cardPrize, int index)
+        /// <summary>Обновить текст верхнего баннера (используется кейсом для отсчёта 30 секунд и фаз).</summary>
+        public void SetBanner(string title, string subtitle, Color accent)
         {
-            var go = new GameObject("Card" + index, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = new Vector2(0.5f, 0.5f);
-            rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(CardWidth, CardHeight);
-            rect.anchoredPosition = new Vector2(index * CardSpacing, 0f);
+            if (root == null) return;
+            if (!root.activeSelf) root.SetActive(true);
 
-            Color accent = cardPrize.Color;
-            Color bg = Color.Lerp(new Color(0.08f, 0.09f, 0.11f), accent, cardPrize.joker ? 0.55f : 0.34f);
-            bg.a = 1f;
-            var image = go.GetComponent<Image>();
-            image.color = bg;
-            image.raycastTarget = false;
-
-            Panel("Accent", rect, new Vector2(0.5f, 0.5f), new Vector2(-62f, 62f), new Vector2(62f, 74f), accent);
-            Panel("AccentBottom", rect, new Vector2(0.5f, 0.5f), new Vector2(-62f, -74f), new Vector2(62f, -68f),
-                new Color(accent.r, accent.g, accent.b, 0.65f));
-
-            string kind = cardPrize.joker ? "ДЖОКЕР" : WeaponDatabase.RarityName(cardPrize.rarity).ToUpperInvariant();
-            Text kindText = Label("Kind", rect, new Vector2(0.5f, 0.5f), new Vector2(-68f, 26f),
-                new Vector2(68f, 56f), 15, new Color(0.92f, 0.94f, 0.97f), TextAnchor.MiddleCenter, kind);
-            kindText.fontStyle = FontStyle.Bold;
-
-            Text nameText = Label("Name", rect, new Vector2(0.5f, 0.5f), new Vector2(-68f, -58f),
-                new Vector2(68f, 24f), cardPrize.joker ? 27 : 22, Color.white, TextAnchor.MiddleCenter,
-                ShortName(cardPrize));
-            nameText.fontStyle = FontStyle.Bold;
-
-            return rect;
+            accent.a = 1f;
+            if (titleText != null)
+            {
+                titleText.text = title ?? string.Empty;
+                titleText.color = accent;
+            }
+            if (subtitleText != null) subtitleText.text = subtitle ?? string.Empty;
+            if (accentBar != null) accentBar.color = accent;
+            if (accentEdge != null) accentEdge.color = accent;
         }
 
-        private static string ShortName(RoulettePrize cardPrize)
+        /// <summary>Снять блокировку управления, оставив баннер с результатом на экране (фаза выбора 30 с).</summary>
+        public void ReleaseControl()
+        {
+            IsOpen = false;
+        }
+
+        /// <summary>Полностью завершить последовательность кейса: скрыть баннер и разблокировать игрока.</summary>
+        public void EndSequence()
+        {
+            phase = 0;
+            IsOpen = false;
+            onFinished = null;
+            if (root != null) root.SetActive(false);
+        }
+
+        public static string ShortName(RoulettePrize cardPrize)
         {
             if (cardPrize.joker) return "ДЖОКЕР";
             WeaponDef def = cardPrize.def;
@@ -298,61 +243,6 @@ namespace Lazarus
                 case "railgun": return "Рельсотрон";
                 default: return def.displayName;
             }
-        }
-
-        private void Update()
-        {
-            if (!IsOpen || phase == 0) return;
-            float dt = Time.unscaledDeltaTime;
-
-            if (phase == 1)
-            {
-                spinElapsed += dt;
-                float t = Mathf.Clamp01(spinElapsed / SpinDuration);
-                float eased = 1f - Mathf.Pow(1f - t, 3.6f);
-                float x = Mathf.Lerp(startX, targetX, eased);
-                strip.anchoredPosition = new Vector2(x, 0f);
-
-                float pulse = 0.7f + 0.3f * Mathf.Sin(Time.unscaledTime * 24f);
-                Color marker = new Color(1f, 0.82f, 0.35f, pulse);
-                if (markerLeft != null) markerLeft.color = marker;
-                if (markerRight != null) markerRight.color = marker;
-
-                if (t >= 1f)
-                {
-                    strip.anchoredPosition = new Vector2(targetX, 0f);
-                    if (winCard != null) winCard.localScale = Vector3.one * 1.06f;
-                    phase = 2;
-                    holdElapsed = 0f;
-
-                    if (prize.joker)
-                    {
-                        resultText.text = "ДЖОКЕР! Легендарное оружие — и кейс переезжает к другому дому";
-                        resultText.color = prize.Color;
-                    }
-                    else
-                    {
-                        resultText.text = "ВЫПАЛО: [" + WeaponDatabase.RarityName(prize.rarity) + "] " +
-                                          (prize.def != null ? prize.def.displayName : "—");
-                        resultText.color = prize.Color;
-                    }
-                }
-            }
-            else if (phase == 2)
-            {
-                holdElapsed += dt;
-                if (holdElapsed >= ResultHold) Finish();
-            }
-        }
-
-        private void Finish()
-        {
-            phase = 0;
-            IsOpen = false;
-            if (root != null) root.SetActive(false);
-            System.Action callback = onFinished;
-            onFinished = null;
-            callback?.Invoke();
         }
     }
 }

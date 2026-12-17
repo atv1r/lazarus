@@ -48,6 +48,7 @@ namespace Lazarus
         private float viewModelAdsDistance = 0.2f;
         private float viewModelAdsFov = 60f;
         private float viewModelAdsSensitivity = 0.75f;
+        private bool viewModelHideInAds; // сильная оптика: в ADS модель убирается, сетку рисует HUD
 
         private float aimBlend;
         private float aimTarget;
@@ -92,8 +93,9 @@ namespace Lazarus
             var mouse = Mouse.current;
 
             bool seated = RvController.PlayerSeated;
-            if (viewModelRoot != null && viewModelRoot.gameObject.activeSelf == seated)
-                viewModelRoot.gameObject.SetActive(!seated);
+            bool hideViewModel = seated || (player != null && player.CinematicActive);
+            if (viewModelRoot != null && viewModelRoot.gameObject.activeSelf == hideViewModel)
+                viewModelRoot.gameObject.SetActive(!hideViewModel);
 
             UpdateAimTarget(mouse);
             AnimateViewModel(Time.deltaTime);
@@ -159,7 +161,15 @@ namespace Lazarus
             float breathY = Mathf.Sin(Time.time * 1.25f) * 0.0018f * ads;
 
             // Прицеливание: прицельная линия оружия (x = 0) выводится точно в центр камеры.
+            // Дистанция подобрана так, чтобы ствол был впереди камеры и не перекрывал обзор;
+            // лёгкое опускание корпуса в ADS освобождает нижнюю часть экрана.
             Vector3 adsPosition = new Vector3(0f, -viewModelSightHeight * viewModelScale, viewModelAdsDistance);
+            if (viewModelHideInAds)
+            {
+                // Оптика с сильным приближением (FOV 20–42°): модель перед камерой раздувается
+                // и перекрывает центр. В ADS плавно опускаем и уменьшаем её, показывая прицельную сетку HUD.
+                adsPosition = new Vector3(0f, -0.34f, 0.34f);
+            }
             Vector3 position = Vector3.Lerp(viewModelBasePosition, adsPosition, ads);
             Quaternion rotation = Quaternion.Slerp(viewModelBaseRotation, Quaternion.identity, ads);
 
@@ -207,17 +217,26 @@ namespace Lazarus
 
             viewModelRoot.localPosition = position;
             viewModelRoot.localRotation = rotation;
+            if (viewModelHideInAds)
+            {
+                float hide = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.85f, aimBlend));
+                viewModelRoot.localScale = Vector3.one * Mathf.Lerp(1f, 0.001f, hide);
+            }
+            else
+            {
+                viewModelRoot.localScale = Vector3.one;
+            }
 
             if (player != null)
             {
                 player.aimSensitivity = Mathf.Lerp(1f, viewModelAdsSensitivity, ads);
-                if (player.viewCamera != null)
+                if (player.viewCamera != null && !player.CinematicActive)
                 {
                     float targetFov = Mathf.Lerp(BaseFov, viewModelAdsFov, ads);
                     player.viewCamera.fieldOfView = Mathf.Lerp(player.viewCamera.fieldOfView, targetFov, 1f - Mathf.Exp(-14f * dt));
                 }
             }
-            Game.Hud?.SetAiming(ads);
+            Game.Hud?.SetAiming(ads, def != null ? def.id : null);
         }
 
         private void UpdateMeleeSwing()
@@ -599,13 +618,35 @@ namespace Lazarus
         public void Equip(WeaponDef def, string skinId)
         {
             if (def == null) return;
+            Equip(def, skinId, def.magazine, def.startReserve, 0);
+        }
+
+        /// <summary>
+        /// Взять оружие с конкретным состоянием (магазин, запас, уровень). Если такое оружие уже есть,
+        /// боезапас суммируется без генерации новых патронов; при замене слота старый ствол
+        /// выбрасывается с реальными mag/reserve/level.
+        /// </summary>
+        public void Equip(WeaponDef def, string skinId, int mag, int reserve, int level)
+        {
+            if (def == null) return;
             if (string.IsNullOrEmpty(skinId)) skinId = "standard";
+            mag = Mathf.Clamp(mag, 0, def.magazine);
+            reserve = Mathf.Max(0, reserve);
+            level = Mathf.Clamp(level, 0, 3);
 
             for (int i = 0; i < slots.Length; i++)
             {
                 if (slots[i] != null && slots[i].def.id == def.id)
                 {
-                    slots[i].reserve += def.ammoPerPickup;
+                    Slot same = slots[i];
+                    if (def.kind != WeaponKind.Melee)
+                    {
+                        // Только перекладываем имеющиеся патроны: общий пул = было + подобрано.
+                        int pool = same.mag + same.reserve + mag + reserve;
+                        same.mag = Mathf.Min(def.magazine, same.mag + mag);
+                        same.reserve = Mathf.Max(0, pool - same.mag);
+                    }
+                    same.level = Mathf.Max(same.level, level);
                     Select(i);
                     return;
                 }
@@ -617,16 +658,17 @@ namespace Lazarus
 
             if (empty >= 0)
             {
-                slots[empty] = new Slot(def, def.magazine, def.startReserve, skinId);
+                slots[empty] = new Slot(def, mag, reserve, skinId) { level = level };
                 Select(empty);
             }
             else
             {
                 Slot old = slots[active];
                 if (old != null && old.def.id != "machete")
-                    WeaponPickup.Drop(transform.position + transform.forward * 1.5f, old.def, old.skinId);
+                    WeaponPickup.Drop(transform.position + transform.forward * 1.5f, old.def, old.skinId,
+                        old.mag, old.reserve, old.level);
 
-                slots[active] = new Slot(def, def.magazine, def.startReserve, skinId);
+                slots[active] = new Slot(def, mag, reserve, skinId) { level = level };
                 Select(active);
             }
 
@@ -759,12 +801,14 @@ namespace Lazarus
             viewModelAdsDistance = WeaponModelFactory.AdsDistance(def.id);
             viewModelAdsFov = WeaponModelFactory.AdsFov(def.id);
             viewModelAdsSensitivity = WeaponModelFactory.AdsSensitivity(def.id);
+            viewModelHideInAds = WeaponModelFactory.IsScoped(def.id) || viewModelAdsFov <= 42f;
 
             weaponModelRoot.localPosition = Vector3.zero;
             weaponModelRoot.localRotation = Quaternion.identity;
             weaponModelRoot.localScale = Vector3.one * scale;
             viewModelRoot.localPosition = viewModelBasePosition;
             viewModelRoot.localRotation = viewModelBaseRotation;
+            viewModelRoot.localScale = Vector3.one;
         }
     }
 }

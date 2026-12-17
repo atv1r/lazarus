@@ -2024,7 +2024,7 @@ namespace Lazarus
                 case "scar": return 0.211f;
                 case "asval": return 0.188f;
                 case "sniper": return 0.185f;
-                case "lmg": return 0.15f;
+                case "lmg": return 0.16f;
                 case "minigun": return 0.3f;
                 case "barrett": return 0.235f;
                 case "crossbow": return 0.178f;
@@ -2041,44 +2041,46 @@ namespace Lazarus
 
         public static float AdsDistance(string id)
         {
+            // Дистанция выноса оружия к камере в ADS: модель не «прилипает» к линзе,
+            // прицельные приспособления остаются читаемыми и не загораживают обзор.
             switch (id)
             {
-                case "pistol": return 0.24f;
-                case "m1911": return 0.24f;
-                case "revolver": return 0.24f;
-                case "glock18": return 0.24f;
-                case "deagle": return 0.24f;
-                case "sawedoff": return 0.22f;
-                case "smg": return 0.15f;
-                case "mp5": return 0.16f;
-                case "mac10": return 0.2f;
-                case "uzi": return 0.18f;
-                case "ump45": return 0.16f;
-                case "p90": return 0.14f;
-                case "shotgun": return 0.23f;
-                case "benelli": return 0.22f;
-                case "aa12": return 0.2f;
-                case "spas": return 0.22f;
-                case "ak": return 0.22f;
-                case "m4": return 0.16f;
-                case "m1carbine": return 0.22f;
-                case "sks": return 0.22f;
-                case "winchester": return 0.22f;
-                case "scar": return 0.16f;
-                case "asval": return 0.14f;
-                case "sniper": return 0.2f;
-                case "lmg": return 0.22f;
-                case "minigun": return 0.2f;
-                case "barrett": return 0.18f;
-                case "crossbow": return 0.16f;
-                case "gl": return 0.22f;
-                case "rpg": return 0.18f;
-                case "railgun": return 0.16f;
-                case "plasma": return 0.16f;
-                case "katana": return 0.18f;
-                case "fireaxe": return 0.18f;
-                case "chainsaw": return 0.2f;
-                default: return 0.2f;
+                case "pistol": return 0.46f;
+                case "m1911": return 0.46f;
+                case "revolver": return 0.48f;
+                case "glock18": return 0.45f;
+                case "deagle": return 0.5f;
+                case "sawedoff": return 0.5f;
+                case "smg": return 0.56f;
+                case "mp5": return 0.58f;
+                case "mac10": return 0.5f;
+                case "uzi": return 0.5f;
+                case "ump45": return 0.58f;
+                case "p90": return 0.58f;
+                case "shotgun": return 0.62f;
+                case "benelli": return 0.6f;
+                case "aa12": return 0.6f;
+                case "spas": return 0.6f;
+                case "ak": return 0.6f;
+                case "m4": return 0.62f;
+                case "m1carbine": return 0.58f;
+                case "sks": return 0.58f;
+                case "winchester": return 0.58f;
+                case "scar": return 0.62f;
+                case "asval": return 0.62f;
+                case "sniper": return 0.66f;
+                case "lmg": return 0.65f;
+                case "minigun": return 0.72f;
+                case "barrett": return 0.72f;
+                case "crossbow": return 0.62f;
+                case "gl": return 0.58f;
+                case "rpg": return 0.68f;
+                case "railgun": return 0.66f;
+                case "plasma": return 0.64f;
+                case "katana": return 0.22f;
+                case "fireaxe": return 0.22f;
+                case "chainsaw": return 0.24f;
+                default: return 0.58f;
             }
         }
 

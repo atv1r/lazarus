@@ -150,6 +150,68 @@ namespace Lazarus
             return false;
         }
 
+        /// <summary>
+        /// Случайная точка для переезда кейса после джокера: внутри случайного дома либо у стены дома/здания.
+        /// Точка проверяется физикой, чтобы кейс не оказался в мебели, перегородке или препятствии.
+        /// </summary>
+        public bool RandomJokerPoint(out Vector3 position, out float yaw)
+        {
+            position = Vector3.zero;
+            yaw = 0f;
+            if (houses.Count == 0)
+                return RandomHouseWallPoint(out position, out yaw);
+
+            // Сначала — внутрь случайного дома (свободное место, не мебель и не перегородка).
+            for (int attempt = 0; attempt < 100; attempt++)
+            {
+                HouseSite site = houses[Random.Range(0, houses.Count)];
+                Quaternion rotation = Quaternion.Euler(0f, site.yaw, 0f);
+                float mx = Mathf.Max(0.9f, site.core.x - 1.35f);
+                float mz = Mathf.Max(0.9f, site.core.y - 1.35f);
+                Vector3 local = new Vector3(Random.Range(-mx, mx), 0f, Random.Range(-mz, mz));
+                Vector3 world = site.position + rotation * local;
+                if (CampZone.Contains(world)) continue;
+
+                // Дом стоит на ровной площадке, пол — на высоте 0.14.
+                Vector3 pos = new Vector3(world.x, site.position.y + 0.16f, world.z);
+                if (Physics.CheckBox(pos + Vector3.up * 0.42f, new Vector3(0.64f, 0.36f, 0.48f), rotation, ~0,
+                        QueryTriggerInteraction.Ignore))
+                    continue;
+                // Немного свободного места над кейсом, чтобы приз и игрок могли там поместиться.
+                if (Physics.CheckBox(pos + Vector3.up * 1.45f, new Vector3(0.7f, 0.55f, 0.55f), rotation, ~0,
+                        QueryTriggerInteraction.Ignore))
+                    continue;
+
+                Vector3 toCenter = site.position - world;
+                toCenter.y = 0f;
+                float faceYaw = toCenter.sqrMagnitude > 0.04f
+                    ? Mathf.Atan2(toCenter.x, toCenter.z) * Mathf.Rad2Deg
+                    : Random.Range(0f, 360f);
+                position = pos;
+                yaw = faceYaw;
+                return true;
+            }
+
+            // Затем — у стены случайного дома/здания.
+            for (int attempt = 0; attempt < 120; attempt++)
+            {
+                if (!RandomHouseWallPoint(out Vector3 wallPoint, out float wallYaw)) continue;
+                Quaternion rotation = Quaternion.Euler(0f, wallYaw, 0f);
+                Vector3 boxCenter = wallPoint + Vector3.up * 0.72f;
+                if (Physics.CheckBox(boxCenter, new Vector3(0.66f, 0.52f, 0.5f), rotation, ~0,
+                        QueryTriggerInteraction.Ignore))
+                    continue;
+                position = wallPoint;
+                yaw = wallYaw;
+                return true;
+            }
+
+            if (RandomHouseWallPoint(out position, out yaw)) return true;
+            position = RandomLootPoint();
+            yaw = Random.Range(0f, 360f);
+            return true;
+        }
+
         public void Build(int seed, float worldSize)
         {
             size = worldSize;
