@@ -188,6 +188,72 @@ namespace Lazarus
             }
         }
 
+        /// <summary>Кислотный/токсичный взрыв: зеленоватая вспышка и брызги (толстяк, плевок плевуна).</summary>
+        public static void ToxicBurst(Vector3 point, float size = 1f)
+        {
+            Color tint = new Color(0.58f, 0.86f, 0.2f);
+            var flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            flash.name = "ToxicCore";
+            Object.Destroy(flash.GetComponent<Collider>());
+            flash.transform.position = point;
+            flash.GetComponent<Renderer>().material = Unlit(tint);
+            var grow = flash.AddComponent<ExplosionFlash>();
+            grow.life = 0.24f;
+            grow.maxScale = 2.6f * size;
+
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 dir = Random.onUnitSphere;
+                dir.y = Mathf.Abs(dir.y) + 0.15f;
+                Impact(point + dir.normalized * Random.Range(0.4f, 1.4f) * size, dir.normalized, tint);
+            }
+        }
+
+        /// <summary>Брызги крови при попадании: короткая тёмно-красная дымка и капли, летящие по инерции.</summary>
+        public static void BloodSpray(Vector3 point, Vector3 direction, float scale = 1f, int drops = 6, bool heavy = false)
+        {
+            Vector3 dir = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.up;
+            Color bright = new Color(0.56f, 0.045f, 0.035f);
+            Color dark = new Color(0.3f, 0.02f, 0.02f);
+
+            var mist = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            mist.name = "BloodMist";
+            Object.Destroy(mist.GetComponent<Collider>());
+            mist.transform.position = point + dir * 0.02f;
+            mist.transform.localScale = Vector3.one * 0.03f;
+            mist.GetComponent<Renderer>().material = Unlit(new Color(0.42f, 0.03f, 0.03f));
+            var grow = mist.AddComponent<ExplosionFlash>();
+            grow.life = heavy ? 0.2f : 0.15f;
+            grow.maxScale = (heavy ? 0.3f : 0.2f) * scale;
+
+            for (int i = 0; i < drops; i++)
+            {
+                var drop = GameObject.CreatePrimitive(i % 3 == 0 ? PrimitiveType.Sphere : PrimitiveType.Cube);
+                drop.name = "BloodDrop";
+                Object.Destroy(drop.GetComponent<Collider>());
+                drop.transform.position = point + dir * 0.04f + Random.insideUnitSphere * 0.05f * scale;
+                drop.GetComponent<Renderer>().material = Unlit(i % 2 == 0 ? bright : dark);
+                var mover = drop.AddComponent<Spark>();
+                Vector3 scatter = Random.insideUnitSphere * 1.5f;
+                mover.velocity = (dir * Random.Range(1.8f, 4.3f) + scatter + Vector3.up * Random.Range(0.5f, 1.5f)) * scale;
+                mover.life = Random.Range(0.3f, 0.62f);
+                mover.size = Random.Range(0.028f, 0.066f) * scale;
+            }
+        }
+
+        /// <summary>Тёмное кровавое пятно на земле (под отвалившимся куском плоти). Со временем исчезает.</summary>
+        public static void BloodPool(Vector3 position, float size)
+        {
+            var pool = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pool.name = "BloodPool";
+            Object.Destroy(pool.GetComponent<Collider>());
+            pool.transform.position = new Vector3(position.x, position.y, position.z);
+            pool.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            pool.transform.localScale = new Vector3(size * Random.Range(1.1f, 1.8f), 0.012f, size * Random.Range(0.8f, 1.3f));
+            pool.GetComponent<Renderer>().material = Unlit(new Color(0.3f, 0.02f, 0.02f));
+            AddTimer(pool, Random.Range(16f, 22f));
+        }
+
         public static void DamageNumber(Vector3 position, int amount, bool critical)
         {
             var go = new GameObject("DamageNumber");

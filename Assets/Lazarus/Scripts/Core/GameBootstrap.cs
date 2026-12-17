@@ -18,13 +18,24 @@ namespace Lazarus
         public static MaterialLibrary Materials;
         public static WorldTerrain Terrain;
         public static WorkbenchUI Workbench;
+        public static RouletteUI Roulette;
         public static System.Random Rng;
         public static int Kills;
         public static int Score;
         public static int Scrap;
+        public static int Coins;
+        public static System.Collections.Generic.HashSet<string> OwnedSkins;
 
         public static float Rand(float min, float max) => min + (float)Rng.NextDouble() * (max - min);
         public static int RandInt(int minInclusive, int maxExclusive) => Rng.Next(minInclusive, maxExclusive);
+
+        /// <summary>Монеты за попадания и убийства зомби — валюта кейса-рулетки.</summary>
+        public static void AddCoins(int amount)
+        {
+            if (amount <= 0) return;
+            Coins += amount;
+            if (Hud != null) Hud.FlashCoinGain(amount);
+        }
 
         public static void Message(string text)
         {
@@ -39,24 +50,30 @@ namespace Lazarus
         public int worldSeed = 1337;
         public float worldSize = 760f;
 
-        [Header("Волны")]
-        public float firstPreparationSeconds = 40f;
-        public float betweenWavesSeconds = 45f;
-        public int baseWaveKills = 8;
-
         private void Awake()
         {
             Game.Root = this;
             Game.Rng = new System.Random(worldSeed);
             Game.Kills = 0;
             Game.Score = 0;
-            Game.Scrap = 25; // стартовый набор на первый апгрейд у верстака
+            Game.Scrap = 25; // стартовый набор на первый апгрейд у торговца
+            Game.Coins = 0;
+            WeaponSkins.ResetOwned(); // скины не выпадают случайно: только покупка у торговца в лагере
             Game.Materials = new MaterialLibrary();
 
             Game.Environment = gameObject.AddComponent<EnvironmentCycle>();
 
             Game.World = gameObject.AddComponent<WorldGenerator>();
             Game.World.Build(worldSeed, worldSize);
+
+            // Вырезаем лагерь из навигационной сетки: зомби не могут войти в безопасную зону.
+            var campHoleGo = new GameObject("CampSafeZoneNavHole");
+            float campY = Game.World.Ground(WorldLayout.Camp.x, WorldLayout.Camp.z);
+            campHoleGo.transform.position = new Vector3(WorldLayout.Camp.x, campY, WorldLayout.Camp.z);
+            var campHole = campHoleGo.AddComponent<NavMeshModifierVolume>();
+            campHole.size = new Vector3(CampZone.NavHoleSize, 40f, CampZone.NavHoleSize);
+            campHole.center = new Vector3(0f, 10f, 0f);
+            campHole.area = 1;
 
             var surface = gameObject.AddComponent<NavMeshSurface>();
             surface.collectObjects = CollectObjects.All;
@@ -68,30 +85,31 @@ namespace Lazarus
             Game.Spawner.worldRadius = worldSize * 0.5f - 25f;
 
             Game.Waves = gameObject.AddComponent<WaveDirector>();
-            Game.Waves.firstPreparationSeconds = firstPreparationSeconds;
-            Game.Waves.betweenWavesSeconds = betweenWavesSeconds;
-            Game.Waves.baseWaveKills = baseWaveKills;
 
             Game.Hud = gameObject.AddComponent<HUD>();
             Game.Workbench = gameObject.AddComponent<WorkbenchUI>();
+            Game.Roulette = gameObject.AddComponent<RouletteUI>();
 
             Game.Player = FirstPersonController.Create(Game.World.SpawnPoint, worldSize * 0.5f - 20f, WorldLayout.SpawnYaw);
             Game.Weapons = Game.Player.GetComponent<WeaponController>();
+
+            // Кейс-рулетка появляется в начале игры в лагере, у костра, с золотым свечением.
+            LootCase.SpawnInitial();
         }
 
         private void Start()
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-            Game.Message("LAZARUS: выживи. Оружие не покупается — ищи его в домах, полях и на тропинках.");
-            Debug.Log("[Lazarus] Прототип запущен: мир " + worldSize + "м, лут и волны готовы.");
+            Game.Message("LAZARUS: лагерь — безопасная зона. Кейс-рулетка стоит в лагере у костра, торговец в ларьке продаёт скины и улучшает оружие. Монеты: +10 за попадание, +100 за убийство.");
+            Debug.Log("[Lazarus] Запущен: мир " + worldSize + "м, бесконечные раунды, лагерь-убежище, кейс-рулетка и лавка торговца готовы.");
         }
 
         private void Update()
         {
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame &&
-                !WorkbenchUI.IsOpen && WorkbenchUI.ClosedFrame != Time.frameCount)
+                !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && WorkbenchUI.ClosedFrame != Time.frameCount)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;

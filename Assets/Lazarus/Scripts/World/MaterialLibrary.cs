@@ -150,7 +150,74 @@ namespace Lazarus
         public Material ZombieMouth => Mat("zmouth", new Color(0.045f, 0.02f, 0.02f));
         public Material ZombieWound => Mat("zwound", new Color(0.26f, 0.04f, 0.04f));
         public Material ZombieBone => Mat("zbone", new Color(0.74f, 0.72f, 0.6f));
-        public Material ZombieEye => Mat("zeye", new Color(0.86f, 0.68f, 0.2f), true);
+        public Material ZombieEye => Mat("zeye", new Color(0.82f, 0.64f, 0.2f), true);
+        public Material ZombieMuscle => Mat("zmuscle", new Color(0.32f, 0.07f, 0.07f));
+        public Material ZombiePus => Mat("zpus", new Color(0.55f, 0.72f, 0.18f), true);
+        public Material ZombieAcid => Mat("zacid", new Color(0.62f, 0.85f, 0.18f), true);
+        public Material ZombieArmorPlate => Mat("zarmor", new Color(0.16f, 0.18f, 0.2f));
+        public Material ZombieArmorTrim => Mat("zarmortrim", new Color(0.36f, 0.34f, 0.29f));
+
+        private static readonly Color[] ZombieFreshSkin =
+        {
+            new Color(0.52f, 0.55f, 0.5f),
+            new Color(0.5f, 0.56f, 0.48f),
+            new Color(0.58f, 0.56f, 0.47f),
+            new Color(0.48f, 0.52f, 0.46f),
+            new Color(0.55f, 0.52f, 0.48f)
+        };
+
+        private static readonly Color[] ZombieDecaySkin =
+        {
+            new Color(0.36f, 0.45f, 0.32f),
+            new Color(0.41f, 0.47f, 0.38f),
+            new Color(0.33f, 0.42f, 0.36f),
+            new Color(0.45f, 0.45f, 0.33f),
+            new Color(0.38f, 0.43f, 0.31f)
+        };
+
+        private static readonly Color[] ZombieMutantSkin =
+        {
+            new Color(0.28f, 0.38f, 0.27f),
+            new Color(0.35f, 0.3f, 0.38f),
+            new Color(0.3f, 0.4f, 0.38f),
+            new Color(0.42f, 0.36f, 0.25f),
+            new Color(0.32f, 0.28f, 0.32f)
+        };
+
+        public Material ZombieSkinForTier(int index, int tier)
+        {
+            int i = ((index % ZombieFreshSkin.Length) + ZombieFreshSkin.Length) % ZombieFreshSkin.Length;
+            tier = Mathf.Clamp(tier, 0, 3);
+            Color color;
+            if (tier == 0) color = ZombieFreshSkin[i];
+            else if (tier == 1) color = Color.Lerp(ZombieFreshSkin[i], ZombieDecaySkin[i], 0.65f);
+            else if (tier == 2) color = ZombieDecaySkin[i];
+            else color = ZombieMutantSkin[i];
+            return Mat("zskin_t" + i + "_" + tier, color);
+        }
+
+        public Material ZombieSkinShadeForTier(int index, int tier)
+        {
+            Color baseColor = ZombieSkinForTier(index, tier).color;
+            Color shade = tier >= 3 ? new Color(0.1f, 0.12f, 0.1f) : new Color(0.14f, 0.18f, 0.12f);
+            return Mat("zskindark_t" + index + "_" + tier, Color.Lerp(baseColor, shade, 0.42f));
+        }
+
+        public Material ZombieShirtForTier(int index, int tier)
+        {
+            tier = Mathf.Clamp(tier, 0, 3);
+            Color c = ZombieShirt(index).color;
+            c = Color.Lerp(c, new Color(0.12f, 0.11f, 0.09f), tier * 0.16f);
+            return Mat("zshirt_t" + index + "_" + tier, c);
+        }
+
+        public Material ZombiePantsForTier(int index, int tier)
+        {
+            tier = Mathf.Clamp(tier, 0, 3);
+            Color c = ZombiePants(index).color;
+            c = Color.Lerp(c, new Color(0.1f, 0.09f, 0.08f), tier * 0.16f);
+            return Mat("zpants_t" + index + "_" + tier, c);
+        }
 
         public Material Wall(int index)
         {
@@ -176,6 +243,31 @@ namespace Lazarus
 
             var material = new Material(shader);
             material.color = color;
+            cache[cacheKey] = material;
+            return material;
+        }
+
+        /// <summary>Материал со скином: текстура, металличность и гладкость (для URP Lit / Standard).</summary>
+        public Material SkinMat(string key, Color color, Texture2D texture, float metallic, float smoothness, bool emissive = false)
+        {
+            string cacheKey = "skin_" + key + color + metallic + "_" + smoothness + "_" + emissive +
+                              (texture != null ? "_" + texture.GetInstanceID() : "");
+            if (cache.TryGetValue(cacheKey, out var existing) && existing != null) return existing;
+
+            Shader shader = Shader.Find(emissive ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find(emissive ? "Unlit/Color" : "Standard");
+            if (shader == null) shader = Shader.Find("Diffuse");
+
+            var material = new Material(shader);
+            material.color = color;
+            if (texture != null)
+            {
+                if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texture);
+                if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", texture);
+            }
+            if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", metallic);
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
+            else if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", smoothness);
             cache[cacheKey] = material;
             return material;
         }

@@ -10,7 +10,8 @@ namespace Lazarus
 
         private void Update()
         {
-            if (WorkbenchUI.IsOpen) return;
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen) return;
+            if (WorkbenchUI.ClosedFrame == Time.frameCount) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (Keyboard.current == null) return;
 

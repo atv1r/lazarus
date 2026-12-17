@@ -15,6 +15,7 @@ namespace Lazarus
         public float jumpHeight = 1.25f;
         public float gravity = 22f;
         public float mouseSensitivity = 0.09f;
+        [HideInInspector] public float aimSensitivity = 1f;
         [HideInInspector] public float startYaw;
 
         private CharacterController controller;
@@ -113,7 +114,7 @@ namespace Lazarus
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
             if (keyboard == null || mouse == null || controller == null) return;
-            if (WorkbenchUI.IsOpen) return;
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen) return;
 
             if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
             {
@@ -124,8 +125,9 @@ namespace Lazarus
             if (Cursor.lockState == CursorLockMode.Locked)
             {
                 Vector2 delta = mouse.delta.ReadValue();
-                yaw += delta.x * mouseSensitivity;
-                pitch = Mathf.Clamp(pitch - delta.y * mouseSensitivity, -85f, 85f);
+                float sensitivity = mouseSensitivity * Mathf.Max(0.05f, aimSensitivity);
+                yaw += delta.x * sensitivity;
+                pitch = Mathf.Clamp(pitch - delta.y * sensitivity, -85f, 85f);
                 transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             }
 

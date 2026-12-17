@@ -77,7 +77,7 @@ namespace Lazarus
             restGo.transform.localPosition = new Vector3(0.9f, 0.1f, 0.85f);
             restGo.AddComponent<RestSpot>();
 
-            Workbench(w, camp, new Vector3(-6.0f, 0f, -2.2f), 52f);
+            TraderStall(w, camp, new Vector3(-6.0f, 0f, -2.2f), 52f);
             WorkbenchProps(w, camp, new Vector3(5.1f, 0f, 2.7f), 14f);
 
             // Флаг лагеря.
@@ -94,7 +94,7 @@ namespace Lazarus
             w.Shape(PrimitiveType.Sphere, "FlagEmblem", new Vector3(1.0f, 7.42f, 0.1f), new Vector3(0.32f, 0.32f, 0.05f), flagCream, flag, false);
 
             // Припасы и лом.
-            ScrapPickup.Create(camp.TransformPoint(new Vector3(-4.75f, 0.03f, -0.9f)), 12);
+            ScrapPickup.Create(camp.TransformPoint(new Vector3(4.0f, 0.03f, 2.1f)), 12);
             ScrapPickup.Create(camp.TransformPoint(new Vector3(4.1f, 0.03f, -3.4f)), 10);
             ScrapPickup.Create(camp.TransformPoint(new Vector3(9.6f, 0.03f, -5.3f)), 8);
 
@@ -186,81 +186,203 @@ namespace Lazarus
             w.PrimEuler("LogCut", localPos + new Vector3(0f, 0.0f, 0f), Vector3.one * 0.01f, Vector3.zero, w.M.Wood, parent, false).SetActive(false);
         }
 
-        private static void Workbench(WorldGenerator w, Transform parent, Vector3 localPos, float yaw)
+        private static void TraderStall(WorldGenerator w, Transform parent, Vector3 localPos, float yaw)
         {
             MaterialLibrary M = w.M;
-            var bench = new GameObject("Workbench").transform;
-            bench.SetParent(parent, false);
-            bench.localPosition = localPos;
-            bench.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            Color woodBody = new Color(0.36f, 0.24f, 0.14f);
+            Color woodDark = new Color(0.23f, 0.15f, 0.09f);
+            Color woodTop = new Color(0.5f, 0.36f, 0.2f);
+            Color signCream = new Color(0.85f, 0.79f, 0.62f);
+            Material plankA = M.Colored(woodBody);
+            Material plankB = M.Colored(new Color(0.3f, 0.2f, 0.12f));
+            Material plankDark = M.Colored(woodDark);
+            Material counterTop = M.Colored(woodTop);
+            Material awningRed = M.Colored(new Color(0.62f, 0.2f, 0.16f));
+            Material awningCream = M.Colored(new Color(0.84f, 0.78f, 0.6f));
+            Material cream = M.Colored(signCream);
+            Material metal = M.DarkMetal;
+            Material shade = M.Colored(new Color(0.28f, 0.36f, 0.32f));
 
-            // Верстак: массивная столешница, ножки, полка.
-            w.Prim("BenchTop", new Vector3(0f, 0.94f, 0f), new Vector3(3.0f, 0.14f, 1.08f), M.Colored(new Color(0.42f, 0.3f, 0.19f)), bench, true);
-            w.Prim("BenchEdge", new Vector3(0f, 0.86f, 0.46f), new Vector3(3.08f, 0.12f, 0.16f), M.DarkMetal, bench, false);
-            for (int sx = -1; sx <= 1; sx += 2)
-                for (int sz = -1; sz <= 1; sz += 2)
-                    w.Prim("BenchLeg", new Vector3(sx * 1.35f, 0.44f, sz * 0.4f), new Vector3(0.17f, 0.88f, 0.17f), M.Wood, bench, true);
-            w.Prim("BenchShelf", new Vector3(0f, 0.3f, 0f), new Vector3(2.7f, 0.08f, 0.72f), M.Colored(new Color(0.35f, 0.25f, 0.16f)), bench, false);
+            var stall = new GameObject("TraderStall").transform;
+            stall.SetParent(parent, false);
+            stall.localPosition = localPos;
+            stall.localRotation = Quaternion.Euler(0f, yaw, 0f);
 
-            // Щит с инструментами.
-            w.Prim("ToolBoard", new Vector3(0f, 1.95f, -0.44f), new Vector3(3.0f, 1.3f, 0.09f), M.Colored(new Color(0.32f, 0.26f, 0.19f)), bench, false);
-            w.Prim("ToolBoardFrameL", new Vector3(-1.53f, 1.95f, -0.42f), new Vector3(0.1f, 1.46f, 0.14f), M.Wood, bench, false);
-            w.Prim("ToolBoardFrameR", new Vector3(1.53f, 1.95f, -0.42f), new Vector3(0.1f, 1.46f, 0.14f), M.Wood, bench, false);
-            w.Prim("ToolBoardFrameT", new Vector3(0f, 2.68f, -0.42f), new Vector3(3.16f, 0.12f, 0.14f), M.Wood, bench, false);
+            // ---------- Прилавок ----------
+            w.Prim("CounterBody", new Vector3(0f, 0.5f, 0.55f), new Vector3(3.6f, 1.0f, 0.6f), plankA, stall, true);
+            for (int i = 0; i < 8; i++)
+            {
+                float x = -1.54f + i * 0.44f;
+                w.Prim("CounterPlank" + i, new Vector3(x, 0.5f, 0.858f), new Vector3(0.42f, 0.96f, 0.04f),
+                    i % 2 == 0 ? plankA : plankB, stall, false);
+            }
+            w.Prim("CounterKick", new Vector3(0f, 0.07f, 0.885f), new Vector3(3.72f, 0.14f, 0.05f), plankDark, stall, false);
+            w.Prim("CounterTop", new Vector3(0f, 1.05f, 0.55f), new Vector3(3.9f, 0.1f, 0.9f), counterTop, stall, false);
+            w.Prim("CounterTopEdge", new Vector3(0f, 1.0f, 1.0f), new Vector3(3.94f, 0.06f, 0.06f), M.Brass, stall, false);
+            w.Prim("CounterTopBack", new Vector3(0f, 1.0f, 0.1f), new Vector3(3.94f, 0.06f, 0.05f), plankDark, stall, false);
+            // Пара раскрытых ящиков под прилавком для фактуры.
+            w.Prim("CounterDrawerA", new Vector3(-1.1f, 0.62f, 0.865f), new Vector3(0.86f, 0.26f, 0.035f), counterTop, stall, false);
+            w.Prim("CounterDrawerB", new Vector3(0.9f, 0.62f, 0.865f), new Vector3(0.86f, 0.26f, 0.035f), counterTop, stall, false);
+            w.Prim("DrawerHandleA", new Vector3(-1.1f, 0.62f, 0.895f), new Vector3(0.22f, 0.035f, 0.03f), M.Brass, stall, false);
+            w.Prim("DrawerHandleB", new Vector3(0.9f, 0.62f, 0.895f), new Vector3(0.22f, 0.035f, 0.03f), M.Brass, stall, false);
 
-            // Развешенные инструменты: молоток, пила, ключи, отвёртки.
-            w.Prim("HammerHandle", new Vector3(-1.05f, 2.15f, -0.36f), new Vector3(0.07f, 0.62f, 0.06f), M.Wood, bench, false);
-            w.Prim("HammerHead", new Vector3(-1.05f, 2.44f, -0.35f), new Vector3(0.34f, 0.14f, 0.12f), M.DarkMetal, bench, false);
-            w.Prim("SawBlade", new Vector3(-0.45f, 2.05f, -0.37f), new Vector3(0.62f, 0.24f, 0.03f), M.Colored(new Color(0.62f, 0.64f, 0.66f)), bench, false);
-            w.Prim("SawHandle", new Vector3(-0.84f, 2.05f, -0.36f), new Vector3(0.22f, 0.34f, 0.1f), M.Wood, bench, false);
-            w.Prim("Wrench", new Vector3(0.15f, 2.15f, -0.36f), new Vector3(0.1f, 0.56f, 0.06f), M.Brass, bench, false);
-            w.Prim("WrenchJaw", new Vector3(0.15f, 2.42f, -0.36f), new Vector3(0.26f, 0.14f, 0.07f), M.Brass, bench, false);
+            // ---------- Задняя стенка, боковины и стойки ----------
+            w.Prim("BackWall", new Vector3(0f, 1.18f, -0.95f), new Vector3(3.8f, 2.36f, 0.1f), plankA, stall, true);
+            w.Prim("BackWallPlankA", new Vector3(-1.1f, 1.2f, -0.895f), new Vector3(0.6f, 2.1f, 0.03f), plankB, stall, false);
+            w.Prim("BackWallPlankB", new Vector3(1.1f, 1.2f, -0.895f), new Vector3(0.6f, 2.1f, 0.03f), plankB, stall, false);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 1.86f;
+                w.Prim("SideWall", new Vector3(x, 1.18f, -0.05f), new Vector3(0.08f, 2.36f, 1.85f), plankB, stall, false);
+                w.Prim("SidePanelLow", new Vector3(x, 0.55f, 0.05f), new Vector3(0.12f, 1.0f, 1.7f), plankA, stall, false);
+                w.Prim("FrontPost", new Vector3(side * 1.86f, 1.28f, 0.88f), new Vector3(0.11f, 2.56f, 0.11f), plankDark, stall, false);
+                w.Prim("FrontPostBase", new Vector3(side * 1.86f, 0.42f, 0.88f), new Vector3(0.2f, 0.84f, 0.2f), plankA, stall, false);
+                w.Prim("FrontPostCap", new Vector3(side * 1.86f, 2.56f, 0.88f), new Vector3(0.17f, 0.08f, 0.17f), M.Brass, stall, false);
+                // Косынка-подпорка под крышей.
+                w.PrimEuler("PostBrace", new Vector3(side * 1.76f, 2.28f, 0.58f), new Vector3(0.07f, 0.82f, 0.07f),
+                    new Vector3(-46f, 0f, 0f), plankDark, stall, false);
+            }
+
+            // ---------- Крыша-навес в красно-кремовую полоску ----------
+            var roof = new GameObject("Awning").transform;
+            roof.SetParent(stall, false);
+            roof.localPosition = new Vector3(0f, 2.62f, 0.02f);
+            roof.localRotation = Quaternion.Euler(11f, 0f, 0f);
+            w.Prim("RoofDeck", new Vector3(0f, 0f, 0f), new Vector3(4.32f, 0.08f, 2.7f), plankDark, roof, false);
+            const int stripes = 12;
+            float stripeW = 4.3f / stripes;
+            for (int i = 0; i < stripes; i++)
+            {
+                float x = -2.15f + stripeW * (i + 0.5f);
+                Material mat = i % 2 == 0 ? awningRed : awningCream;
+                w.Prim("AwningStripe" + i, new Vector3(x, 0.06f, 0f), new Vector3(stripeW, 0.025f, 2.72f), mat, roof, false);
+                // Свисающий зубчатый край навеса.
+                w.Prim("AwningValance" + i, new Vector3(x, -0.12f + (i % 2 == 0 ? 0f : 0.03f), 1.37f),
+                    new Vector3(stripeW, 0.26f, 0.035f), mat, roof, false);
+                w.Prim("AwningValanceTip" + i, new Vector3(x, -0.28f, 1.37f), new Vector3(stripeW * 0.55f, 0.08f, 0.035f), mat, roof, false);
+            }
+            w.Prim("RoofRidge", new Vector3(0f, 0.12f, -1.3f), new Vector3(4.4f, 0.12f, 0.16f), plankDark, roof, false);
+
+            // ---------- Вывеска над прилавком ----------
+            w.Prim("SignBoard", new Vector3(0f, 2.14f, 0.93f), new Vector3(2.5f, 0.46f, 0.07f), plankDark, stall, false);
+            w.Prim("SignPanel", new Vector3(0f, 2.14f, 0.97f), new Vector3(2.34f, 0.33f, 0.03f), cream, stall, false);
+            w.Prim("SignTrimT", new Vector3(0f, 2.39f, 0.965f), new Vector3(2.56f, 0.05f, 0.09f), M.Brass, stall, false);
+            w.Prim("SignTrimB", new Vector3(0f, 1.89f, 0.965f), new Vector3(2.56f, 0.05f, 0.09f), M.Brass, stall, false);
+            // Эмблема: три «мазка краски» (скины) и золотая монета.
+            Color[] swatches = { new Color(0.24f, 0.78f, 0.95f), new Color(0.92f, 0.26f, 0.18f), new Color(0.96f, 0.74f, 0.2f) };
             for (int i = 0; i < 3; i++)
             {
-                w.Prim("Screwdriver", new Vector3(0.62f + i * 0.17f, 2.12f, -0.36f), new Vector3(0.05f, 0.46f, 0.05f), M.Colored(new Color(0.75f, 0.3f, 0.2f)), bench, false);
-                w.Prim("ScrewdriverTip", new Vector3(0.62f + i * 0.17f, 1.86f, -0.36f), new Vector3(0.03f, 0.12f, 0.03f), M.DarkMetal, bench, false);
+                w.Prim("SignSwatch" + i, new Vector3(-0.72f + i * 0.36f, 2.14f, 0.99f), new Vector3(0.3f, 0.2f, 0.025f),
+                    M.Colored(swatches[i]), stall, false);
+                w.Prim("SignSwatchEdge" + i, new Vector3(-0.72f + i * 0.36f, 2.03f, 0.99f), new Vector3(0.3f, 0.03f, 0.025f),
+                    plankDark, stall, false);
             }
-            w.Prim("PliersL", new Vector3(1.12f, 2.08f, -0.36f), new Vector3(0.045f, 0.42f, 0.05f), M.DarkMetal, bench, false).transform.localRotation = Quaternion.Euler(0f, 0f, 14f);
-            w.Prim("PliersR", new Vector3(1.2f, 2.08f, -0.36f), new Vector3(0.045f, 0.42f, 0.05f), M.DarkMetal, bench, false).transform.localRotation = Quaternion.Euler(0f, 0f, -14f);
+            w.Prim("SignCrossH", new Vector3(0.62f, 2.15f, 0.99f), new Vector3(0.34f, 0.06f, 0.025f), plankDark, stall, false);
+            w.Prim("SignCrossV", new Vector3(0.62f, 2.15f, 0.99f), new Vector3(0.06f, 0.22f, 0.025f), plankDark, stall, false);
+            w.PrimEuler("SignWrench", new Vector3(0.9f, 2.15f, 0.99f), new Vector3(0.07f, 0.26f, 0.025f),
+                new Vector3(0f, 0f, -30f), plankDark, stall, false);
+            w.PrimEuler("SignWrenchHead", new Vector3(0.99f, 2.25f, 0.99f), new Vector3(0.15f, 0.08f, 0.025f),
+                new Vector3(0f, 0f, -30f), plankDark, stall, false);
 
-            // Тиски, наковальня, банка с гвоздями, керосиновая лампа.
-            w.Prim("ViseBase", new Vector3(1.05f, 1.06f, 0.18f), new Vector3(0.36f, 0.12f, 0.3f), M.DarkMetal, bench, false);
-            w.Prim("ViseJaw1", new Vector3(0.95f, 1.2f, 0.18f), new Vector3(0.13f, 0.22f, 0.32f), M.DarkMetal, bench, false);
-            w.Prim("ViseJaw2", new Vector3(1.17f, 1.2f, 0.18f), new Vector3(0.13f, 0.22f, 0.32f), M.Colored(new Color(0.3f, 0.32f, 0.34f)), bench, false);
-            w.ShapeEuler(PrimitiveType.Cylinder, "ViseScrew", new Vector3(1.0f, 1.16f, 0.18f), new Vector3(0.07f, 0.2f, 0.07f), new Vector3(0f, 0f, 90f), M.Brass, bench, false);
-            w.Prim("AnvilBase", new Vector3(-0.85f, 1.07f, 0.12f), new Vector3(0.5f, 0.14f, 0.34f), M.DarkMetal, bench, false);
-            w.Prim("AnvilTop", new Vector3(-0.88f, 1.25f, 0.12f), new Vector3(0.66f, 0.22f, 0.26f), M.Colored(new Color(0.2f, 0.21f, 0.23f)), bench, false);
-            w.Prim("AnvilHorn", new Vector3(-1.31f, 1.26f, 0.12f), new Vector3(0.32f, 0.12f, 0.16f), M.Colored(new Color(0.2f, 0.21f, 0.23f)), bench, false);
-            w.Shape(PrimitiveType.Cylinder, "NailJar", new Vector3(-0.2f, 1.08f, 0.26f), new Vector3(0.2f, 0.16f, 0.2f), M.Glass, bench, false);
-            w.Shape(PrimitiveType.Sphere, "Nails", new Vector3(-0.2f, 1.17f, 0.26f), new Vector3(0.17f, 0.12f, 0.17f), M.Brass, bench, false);
+            // ---------- Полки с товаром на задней стенке ----------
+            for (int shelf = 0; shelf < 2; shelf++)
+            {
+                float y = 1.42f + shelf * 0.52f;
+                w.Prim("Shelf" + shelf, new Vector3(0f, y, -0.78f), new Vector3(3.5f, 0.06f, 0.28f), counterTop, stall, false);
+                w.Prim("ShelfLip" + shelf, new Vector3(0f, y + 0.05f, -0.64f), new Vector3(3.5f, 0.035f, 0.04f), M.Brass, stall, false);
+                for (int i = 0; i < 5; i++)
+                {
+                    float x = -1.45f + i * 0.72f;
+                    if (i % 2 == 0)
+                    {
+                        // Банка с краской для скинов.
+                        Material can = M.Colored(swatches[(i + shelf) % 3]);
+                        w.Shape(PrimitiveType.Cylinder, "PaintCan" + shelf + i, new Vector3(x, y + 0.14f, -0.78f),
+                            new Vector3(0.17f, 0.09f, 0.17f), can, stall, false);
+                        w.Shape(PrimitiveType.Cylinder, "PaintCanLid" + shelf + i, new Vector3(x, y + 0.235f, -0.78f),
+                            new Vector3(0.185f, 0.015f, 0.185f), metal, stall, false);
+                        w.Prim("PaintCanLabel" + shelf + i, new Vector3(x, y + 0.14f, -0.685f),
+                            new Vector3(0.1f, 0.07f, 0.01f), cream, stall, false);
+                    }
+                    else
+                    {
+                        // Коробка с патронами/запчастями.
+                        w.Prim("ShelfCrate" + shelf + i, new Vector3(x, y + 0.12f, -0.78f),
+                            new Vector3(0.46f, 0.24f, 0.2f), i == 1 ? shade : plankB, stall, false);
+                        w.Prim("ShelfCrateBand" + shelf + i, new Vector3(x, y + 0.12f, -0.675f),
+                            new Vector3(0.46f, 0.06f, 0.02f), M.Brass, stall, false);
+                    }
+                }
+            }
+            // Гирлянда флажков-образцов скинов под навесом.
+            for (int i = 0; i < 7; i++)
+            {
+                float x = -1.8f + i * 0.6f;
+                Material flag = M.Colored(swatches[i % 3]);
+                w.PrimEuler("SkinChip" + i, new Vector3(x, 2.42f, 0.2f), new Vector3(0.24f, 0.18f, 0.02f),
+                    new Vector3(0f, 0f, (i % 2 == 0 ? 4f : -4f)), flag, stall, false);
+            }
 
-            w.Prim("LanternBase", new Vector3(-0.32f, 1.06f, -0.15f), new Vector3(0.24f, 0.1f, 0.24f), M.DarkMetal, bench, false);
-            w.Prim("LanternGlass", new Vector3(-0.32f, 1.25f, -0.15f), new Vector3(0.2f, 0.3f, 0.2f), M.Lamp, bench, false);
-            w.Prim("LanternTop", new Vector3(-0.32f, 1.45f, -0.15f), new Vector3(0.26f, 0.08f, 0.26f), M.DarkMetal, bench, false);
-            var lanternLight = new GameObject("LanternLight").transform;
-            lanternLight.SetParent(bench, false);
-            lanternLight.localPosition = new Vector3(-0.32f, 1.4f, -0.08f);
-            var l = lanternLight.gameObject.AddComponent<Light>();
-            l.type = LightType.Point;
-            l.color = new Color(1f, 0.78f, 0.46f);
-            l.intensity = 1.9f;
-            l.range = 8.5f;
-            l.shadows = LightShadows.None;
+            // ---------- Товар на прилавке ----------
+            // Баллончики с краской.
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -1.42f + i * 0.2f;
+                w.Shape(PrimitiveType.Cylinder, "SprayCan" + i, new Vector3(x, 1.24f, 0.62f),
+                    new Vector3(0.11f, 0.14f, 0.11f), M.Colored(swatches[i]), stall, false);
+                w.Shape(PrimitiveType.Cylinder, "SprayCap" + i, new Vector3(x, 1.4f, 0.62f),
+                    new Vector3(0.075f, 0.035f, 0.075f), metal, stall, false);
+            }
+            w.Prim("CounterBox", new Vector3(-0.82f, 1.18f, 0.64f), new Vector3(0.42f, 0.16f, 0.28f), plankB, stall, false);
+            w.Prim("CounterBoxTape", new Vector3(-0.82f, 1.265f, 0.64f), new Vector3(0.12f, 0.012f, 0.29f), cream, stall, false);
+            // Свёрнутая ткань и фляга.
+            w.Shape(PrimitiveType.Cylinder, "ClothRoll", new Vector3(1.32f, 1.17f, 0.68f), new Vector3(0.16f, 0.24f, 0.16f), shade, stall, false)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            w.Shape(PrimitiveType.Cylinder, "Flask", new Vector3(1.5f, 1.24f, 0.42f), new Vector3(0.14f, 0.14f, 0.14f), M.Colored(new Color(0.3f, 0.36f, 0.28f)), stall, false);
+            w.Shape(PrimitiveType.Cylinder, "FlaskCap", new Vector3(1.5f, 1.4f, 0.42f), new Vector3(0.07f, 0.04f, 0.07f), M.Brass, stall, false);
+            w.PrimEuler("PriceStand", new Vector3(0.95f, 1.16f, 0.84f), new Vector3(0.2f, 0.14f, 0.03f), new Vector3(-16f, 0f, 0f), cream, stall, false);
 
-            // Точка взаимодействия E.
-            var stationGo = new GameObject("WorkbenchStation");
-            stationGo.transform.SetParent(bench, false);
-            stationGo.transform.localPosition = new Vector3(0f, 0.95f, 0.25f);
-            stationGo.AddComponent<WorkbenchStation>();
+            // Керосиновая лампа на правом углу прилавка.
+            w.Prim("LampBase", new Vector3(1.62f, 1.1f, 0.66f), new Vector3(0.2f, 0.08f, 0.2f), metal, stall, false);
+            w.Prim("LampGlass", new Vector3(1.62f, 1.26f, 0.66f), new Vector3(0.17f, 0.26f, 0.17f), M.Lamp, stall, false);
+            w.Prim("LampTop", new Vector3(1.62f, 1.43f, 0.66f), new Vector3(0.22f, 0.07f, 0.22f), metal, stall, false);
+            var lampGo = new GameObject("StallLight").transform;
+            lampGo.SetParent(stall, false);
+            lampGo.localPosition = new Vector3(1.3f, 1.75f, 0.6f);
+            var lamp = lampGo.gameObject.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.color = new Color(1f, 0.78f, 0.46f);
+            lamp.intensity = 2.2f;
+            lamp.range = 9.5f;
+            lamp.shadows = LightShadows.None;
 
-            // Коробка с патронами на столе.
-            w.Prim("CampAmmoBox", new Vector3(-1.15f, 1.08f, -0.18f), new Vector3(0.44f, 0.16f, 0.3f), M.Wood, bench, false);
-            WeaponPickup.Create(bench.TransformPoint(new Vector3(-1.15f, 1.17f, -0.18f)), WeaponDatabase.ById("pistol"), true, 12);
+            // ---------- Живой торговец за прилавком ----------
+            CampNpc.Create(w, stall, new Vector3(0.06f, 0.02f, -0.38f), 0f);
 
-            // Ящик и бочка рядом с верстаком.
-            HouseFurniture.Crate(w, parent, -4.05f, -0.55f, 24f, 0.78f);
-            HouseFurniture.Crate(w, parent, -3.35f, 0.25f, -8f, 0.6f);
-            HouseFurniture.Barrel(w, parent, -4.35f, 0.65f, true);
+            // Точка взаимодействия E — перед прилавком.
+            var stationGo = new GameObject("TraderStation");
+            stationGo.transform.SetParent(stall, false);
+            stationGo.transform.localPosition = new Vector3(0f, 0f, 1.18f);
+            stationGo.AddComponent<StallTrader>();
+
+            // ---------- Ящики и патроны сбоку от ларька ----------
+            var propsRoot = new GameObject("StallProps").transform;
+            propsRoot.SetParent(stall, false);
+            propsRoot.localPosition = new Vector3(-2.5f, 0f, 0.3f);
+            propsRoot.localRotation = Quaternion.Euler(0f, -18f, 0f);
+            w.Prim("SupplyCrate", new Vector3(0f, 0.42f, 0f), new Vector3(0.95f, 0.78f, 0.75f), M.Wood, propsRoot, true);
+            w.Prim("SupplyCrateBand", new Vector3(0f, 0.42f, 0f), new Vector3(0.99f, 0.14f, 0.79f), metal, propsRoot, false);
+            w.Prim("SupplyCrateLid", new Vector3(0f, 0.84f, 0f), new Vector3(1.01f, 0.06f, 0.8f),
+                M.Colored(new Color(0.33f, 0.22f, 0.13f)), propsRoot, false);
+            w.Prim("SupplyCrate2", new Vector3(-0.9f, 0.3f, 0.45f), new Vector3(0.62f, 0.56f, 0.56f), shade, propsRoot, true);
+            w.Prim("SupplyCrate2Band", new Vector3(-0.9f, 0.62f, 0.45f), new Vector3(0.65f, 0.08f, 0.59f), M.Brass, propsRoot, false);
+            w.Shape(PrimitiveType.Cylinder, "StallBarrel", new Vector3(0.85f, 0.45f, 0.55f), new Vector3(0.62f, 0.45f, 0.62f),
+                M.Colored(new Color(0.2f, 0.32f, 0.4f)), propsRoot, true);
+            w.Shape(PrimitiveType.Cylinder, "StallBarrelRim", new Vector3(0.85f, 0.86f, 0.55f), new Vector3(0.66f, 0.04f, 0.66f), metal, propsRoot, false);
+
+            // Коробка с патронами на ящике — подобрать можно, подойдя к ящику.
+            w.Prim("CampAmmoBox", new Vector3(0f, 0.95f, 0f), new Vector3(0.46f, 0.16f, 0.3f), M.Wood, propsRoot, false);
+            WeaponPickup.Create(propsRoot.TransformPoint(new Vector3(0f, 1.04f, 0f)), WeaponDatabase.ById("pistol"), true, 12);
         }
 
         private static void WorkbenchProps(WorldGenerator w, Transform parent, Vector3 localPos, float yaw)

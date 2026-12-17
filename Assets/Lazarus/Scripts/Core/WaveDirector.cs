@@ -1,81 +1,88 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace Lazarus
 {
     /// <summary>
-    /// Волны: сначала пауза (день, можно искать оружие), потом волна (ночь).
-    /// После волны снова обязательная пауза — F позволяет её пропустить.
+    /// Бесконечные раунды без пауз. Зомби появляются постоянно, а раунд повышается после
+    /// определённого числа убийств: зомби становятся крепче, злее и мутированнее.
+    /// Перевести дух можно только в безопасной зоне лагеря.
     /// </summary>
     public class WaveDirector : MonoBehaviour
     {
-        public enum Phase { Preparation, Wave }
-
-        public Phase phase = Phase.Preparation;
-        public int waveNumber = 1;
+        public int roundNumber = 1;
         public int targetKills;
         public int kills;
-        public float timer;
+        public int totalKills;
 
-        public float firstPreparationSeconds = 40f;
-        public float betweenWavesSeconds = 45f;
-        public int baseWaveKills = 8;
+        public Zombie Boss { get; private set; }
+
+        private bool wasInCamp;
 
         private void Start()
         {
-            timer = firstPreparationSeconds;
-            Game.Environment.SetNight(false);
+            Game.Environment?.SetNightInstant(true);
+            wasInCamp = CampZone.PlayerInside;
+            BeginRound(1);
         }
 
         private void Update()
         {
-            timer -= Time.deltaTime;
+            if (Game.Player == null) return;
 
-            if (phase == Phase.Preparation)
+            bool inside = CampZone.Contains(Game.Player.transform.position);
+            if (inside != wasInCamp)
             {
-                bool skip = Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame;
-                if (timer <= 0f || skip) StartWave();
+                wasInCamp = inside;
+                Game.Message(inside
+                    ? "ЛАГЕРЬ: зомби тебя не видят. Можно перевести дух у костра."
+                    : "Ты вышел из лагеря — зомби почуяли добычу!");
             }
-            else if (kills >= targetKills)
-            {
-                EndWave();
-            }
+
+            if (kills >= targetKills)
+                BeginRound(roundNumber + 1);
         }
 
-        private void StartWave()
+        private void BeginRound(int round)
         {
-            phase = Phase.Wave;
+            roundNumber = Mathf.Max(1, round);
             kills = 0;
-            targetKills = baseWaveKills + waveNumber * 4;
-            Game.Environment.SetNight(true);
-            Game.Spawner.BeginWave(waveNumber, targetKills + 3);
-            Game.Message("ВОЛНА " + waveNumber + " — выживи! Убито " + kills + "/" + targetKills);
+            Boss = null;
+            targetKills = RoundZombieCount(roundNumber);
+
+            Game.Spawner?.BeginRound(roundNumber, targetKills);
+
+            if (Random.value < ZombieProfiles.BossChance(roundNumber))
+                Game.Spawner?.QueueBoss();
+
+            // Раунд появляется белым текстом ниже прицела и исчезает.
+            Game.Hud?.ShowRoundBanner(roundNumber);
         }
 
-        private void EndWave()
+        /// <summary>Сколько зомби нужно убить, чтобы перейти на следующий раунд.</summary>
+        public static int RoundZombieCount(int round)
         {
-            phase = Phase.Preparation;
-            waveNumber++;
-            timer = betweenWavesSeconds;
-            Game.Spawner?.StopWave();
-            Game.Environment.SetNight(false);
-
-            if (Game.Player != null && Game.Player.health != null)
-                Game.Player.health.Heal(25f);
-
-            Game.Message("Волна отражена! Пауза: армия подтягивается. Ищи оружие и патроны [F — пропустить]");
+            round = Mathf.Max(1, round);
+            return 8 + round * 4 + Mathf.RoundToInt(round * round * 0.1f);
         }
 
-        public void OnZombieKilled()
+        public static int KillsForNextRound(int round)
         {
-            if (phase == Phase.Wave) kills++;
+            return RoundZombieCount(round);
         }
 
-        /// <summary>Перекантоваться у костра: сразу начать волну вместо ожидания таймера.</summary>
-        public void SkipPreparation()
+        public void OnZombieSpawned(Zombie zombie)
         {
-            if (phase != Phase.Preparation) return;
-            StartWave();
+            if (zombie == null || !zombie.IsBoss) return;
+            Boss = zombie;
+            Game.Message("МУТАНТ-ГИГАНТ (" + zombie.height.ToString("0.0") + " м) ПРИБЛИЖАЕТСЯ!");
+        }
+
+        public void OnZombieKilled(Zombie zombie)
+        {
+            kills++;
+            totalKills++;
+            if (zombie != null && Boss == zombie)
+                Boss = null;
         }
     }
 }

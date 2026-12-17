@@ -7,7 +7,7 @@ namespace Lazarus
     {
         private Text healthText;
         private Image healthFill;
-        private Text waveText;
+        private Text roundBanner;
         private Text ammoText;
         private Text weaponText;
         private Text promptText;
@@ -23,6 +23,11 @@ namespace Lazarus
         private float hitTimer;
         private float damageAlpha;
         private float crossKick;
+        private float aimBlend;
+        private float roundTimer;
+        private float coinGainTimer;
+        private int coinGain;
+        private const float RoundBannerDuration = 2.6f;
 
         private void Awake()
         {
@@ -56,11 +61,11 @@ namespace Lazarus
             healthText = Label("Health text", healthPanel.transform, new Vector2(0f, 0f),
                 new Vector2(16f, 28f), new Vector2(320f, 58f), 28, Color.white, TextAnchor.MiddleLeft);
 
-            var wavePanel = Panel("Wave panel", ui, new Vector2(0.5f, 1f),
-                new Vector2(-480f, -104f), new Vector2(480f, -34f), new Color(0f, 0f, 0f, 0.42f));
-            waveText = Label("Wave text", wavePanel.transform, new Vector2(0.5f, 0.5f),
-                new Vector2(-460f, -26f), new Vector2(460f, 26f), 30, new Color(1f, 0.9f, 0.65f),
+            // Раунд появляется белым ниже прицела и плавно исчезает.
+            roundBanner = Label("Round banner", ui, new Vector2(0.5f, 0.5f),
+                new Vector2(-320f, -200f), new Vector2(320f, -112f), 56, new Color(1f, 1f, 1f, 0f),
                 TextAnchor.MiddleCenter);
+            roundBanner.fontStyle = FontStyle.Bold;
 
             var ammoPanel = Panel("Ammo panel", ui, new Vector2(1f, 0f),
                 new Vector2(-350f, 30f), new Vector2(-30f, 100f), new Color(0f, 0f, 0f, 0.45f));
@@ -75,7 +80,7 @@ namespace Lazarus
                 TextAnchor.MiddleCenter);
 
             messageText = Label("Message", ui, new Vector2(0.5f, 1f),
-                new Vector2(-620f, -156f), new Vector2(620f, -116f), 24, new Color(0.85f, 0.95f, 1f),
+                new Vector2(-620f, -80f), new Vector2(620f, -40f), 24, new Color(0.85f, 0.95f, 1f),
                 TextAnchor.MiddleCenter);
 
             compassText = Label("Compass", ui, new Vector2(1f, 1f),
@@ -172,6 +177,26 @@ namespace Lazarus
             crossKick = kick;
         }
 
+        /// <summary>0 — обычный прицел, 1 — игрок целится через прицел оружия (основной перекрестник скрыт).</summary>
+        public void SetAiming(float blend)
+        {
+            aimBlend = Mathf.Clamp01(blend);
+        }
+
+        public void FlashCoinGain(int amount)
+        {
+            coinGain += Mathf.Max(0, amount);
+            coinGainTimer = 1.2f;
+        }
+
+        public void ShowRoundBanner(int round)
+        {
+            if (roundBanner == null) return;
+            roundBanner.text = "РАУНД " + Mathf.Max(1, round);
+            roundTimer = RoundBannerDuration;
+            roundBanner.color = new Color(1f, 1f, 1f, 1f);
+        }
+
         private void Update()
         {
             if (Game.Player != null && Game.Player.health != null)
@@ -179,22 +204,6 @@ namespace Lazarus
                 var hp = Game.Player.health;
                 healthFill.fillAmount = hp.Normalized;
                 healthText.text = "ЗДОРОВЬЕ  " + Mathf.CeilToInt(hp.current) + " / " + Mathf.CeilToInt(hp.max);
-            }
-
-            if (Game.Waves != null)
-            {
-                var waves = Game.Waves;
-                if (waves.phase == WaveDirector.Phase.Preparation)
-                {
-                    waveText.text = "ПОДГОТОВКА · волна " + waves.waveNumber + " через " + FormatTime(waves.timer) +
-                                    "   [F — начать сейчас]";
-                }
-                else
-                {
-                    int alive = Game.Spawner != null ? Game.Spawner.AliveCount : 0;
-                    waveText.text = "ВОЛНА " + waves.waveNumber + "   ·   убито " + waves.kills + "/" +
-                                    waves.targetKills + "   ·   на карте " + alive;
-                }
             }
 
             if (Game.Weapons != null)
@@ -214,8 +223,14 @@ namespace Lazarus
                 }
             }
 
+            coinGainTimer -= Time.deltaTime;
+            if (coinGainTimer <= 0f) coinGain = 0;
+
             if (scrapText != null)
-                scrapText.text = "МЕТАЛЛОЛОМ: " + Game.Scrap + "   ·   лагерь на юго-западе от центра";
+            {
+                string coins = "МОНЕТЫ: " + Game.Coins + (coinGain > 0 ? " (+" + coinGain + ")" : "");
+                scrapText.text = coins + "   ·   МЕТАЛЛОЛОМ: " + Game.Scrap + "   ·   лагерь на юго-западе от центра";
+            }
 
             if (Game.Player != null)
             {
@@ -234,6 +249,16 @@ namespace Lazarus
             hitTimer -= Time.deltaTime;
             SetAlpha(hitMarker, Mathf.Clamp01(hitTimer / 0.12f));
 
+            roundTimer -= Time.deltaTime;
+            if (roundTimer <= 0f)
+            {
+                if (roundBanner != null) roundBanner.text = string.Empty;
+            }
+            else if (roundBanner != null)
+            {
+                SetAlpha(roundBanner, Mathf.Clamp01(roundTimer / 0.9f));
+            }
+
             damageAlpha = Mathf.MoveTowards(damageAlpha, 0f, Time.deltaTime * 0.9f);
             damageOverlay.color = new Color(0.65f, 0f, 0f, damageAlpha);
 
@@ -251,18 +276,22 @@ namespace Lazarus
         {
             float gap = 5f + kick;
             float len = 9f;
+            float alpha = 0.85f * (1f - Mathf.Clamp01(aimBlend));
 
-            SetCrosshairPart(crosshair[0], new Vector2(-gap - len, 0f), new Vector2(-gap, 2f));
-            SetCrosshairPart(crosshair[1], new Vector2(gap, 0f), new Vector2(gap + len, 2f));
-            SetCrosshairPart(crosshair[2], new Vector2(-2f, -gap - len), new Vector2(2f, -gap));
-            SetCrosshairPart(crosshair[3], new Vector2(-2f, gap), new Vector2(2f, gap + len));
+            SetCrosshairPart(crosshair[0], new Vector2(-gap - len, 0f), new Vector2(-gap, 2f), alpha);
+            SetCrosshairPart(crosshair[1], new Vector2(gap, 0f), new Vector2(gap + len, 2f), alpha);
+            SetCrosshairPart(crosshair[2], new Vector2(-2f, -gap - len), new Vector2(2f, -gap), alpha);
+            SetCrosshairPart(crosshair[3], new Vector2(-2f, gap), new Vector2(2f, gap + len), alpha);
         }
 
-        private static void SetCrosshairPart(Image image, Vector2 min, Vector2 max)
+        private static void SetCrosshairPart(Image image, Vector2 min, Vector2 max, float alpha)
         {
             if (image == null) return;
             image.rectTransform.offsetMin = min;
             image.rectTransform.offsetMax = max;
+            Color c = image.color;
+            c.a = alpha;
+            image.color = c;
         }
 
         private static string FormatTime(float seconds)

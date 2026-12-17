@@ -116,10 +116,32 @@ namespace Lazarus
         }
     }
 
-    /// <summary>Верстак в лагере: открывает меню улучшения оружия и изготовления патронов.</summary>
+    /// <summary>Торговец в ларьке лагеря: открывает HUD с апгрейдом, патронами и покупкой скинов.</summary>
+    public class StallTrader : MonoBehaviour, IInteractable
+    {
+        public string Prompt => "[E] Говорить с торговцем";
+        public Vector3 InteractPosition => transform.position + Vector3.up * 1.25f;
+
+        private void OnEnable()
+        {
+            InteractableRegistry.Register(this);
+        }
+
+        private void OnDisable()
+        {
+            InteractableRegistry.Unregister(this);
+        }
+
+        public void Interact()
+        {
+            Game.Workbench?.Open();
+        }
+    }
+
+    /// <summary>Совместимость со старым именем: точка взаимодействия торговца в лагере.</summary>
     public class WorkbenchStation : MonoBehaviour, IInteractable
     {
-        public string Prompt => "[E] Верстак: улучшить оружие и сделать патроны";
+        public string Prompt => "[E] Говорить с торговцем";
         public Vector3 InteractPosition => transform.position + Vector3.up * 1f;
 
         private void OnEnable()
@@ -138,10 +160,23 @@ namespace Lazarus
         }
     }
 
-    /// <summary>Место у костра в лагере: перекантоваться — пропустить паузу до волны и подлечиться.</summary>
+    /// <summary>Место у костра в лагере: перекантоваться — подлечиться, пока зомби тебя не видят.</summary>
     public class RestSpot : MonoBehaviour, IInteractable
     {
-        public string Prompt => "[E] Перекантоваться у костра (пропустить паузу)";
+        private const float RestCooldown = 45f;
+        private float nextRest;
+
+        public string Prompt
+        {
+            get
+            {
+                float left = nextRest - Time.time;
+                if (left > 0f)
+                    return "Костёр: передышка через " + Mathf.CeilToInt(left) + " с";
+                return "[E] Перекантоваться у костра (лечение)";
+            }
+        }
+
         public Vector3 InteractPosition => transform.position + Vector3.up * 0.4f;
 
         private void OnEnable()
@@ -156,24 +191,16 @@ namespace Lazarus
 
         public void Interact()
         {
-            if (Game.Waves == null) return;
-
-            if (Game.Waves.phase != WaveDirector.Phase.Preparation)
+            if (Time.time < nextRest)
             {
-                Game.Message("Не время отдыхать — идёт волна!");
+                Game.Message("Ещё не отдышался. Зомби в лагерь не заходят — можно подождать.");
                 return;
             }
+            if (Game.Player == null || Game.Player.health == null) return;
 
-            if (Game.Waves.timer <= 2f)
-            {
-                Game.Message("Ночь уже близко — отдых не нужен.");
-                return;
-            }
-
-            if (Game.Player != null && Game.Player.health != null)
-                Game.Player.health.Heal(30f);
-
-            Game.Waves.SkipPreparation();
+            nextRest = Time.time + RestCooldown;
+            Game.Player.health.Heal(45f);
+            Game.Message("Ты перевёл дух у костра. В лагере зомби тебя не видят.");
         }
     }
 }

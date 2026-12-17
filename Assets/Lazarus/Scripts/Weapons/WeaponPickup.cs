@@ -29,12 +29,13 @@ namespace Lazarus
         public WeaponDef def;
         public bool isAmmo;
         public int ammoAmount;
+        public string skinId;
 
         private Transform model;
-        private Transform ring;
         private Vector3 basePosition;
         private float phase;
         private bool focused;
+        private float focusBlend;
 
         public void SetFocused(bool value)
         {
@@ -49,9 +50,18 @@ namespace Lazarus
             }
         }
 
-        public string PromptText => isAmmo
-            ? "[E] взять патроны +" + ammoAmount + " (" + (def != null ? def.displayName : "универсальные") + ")"
-            : "[E] взять " + (def != null ? def.displayName : "оружие");
+        public string PromptText
+        {
+            get
+            {
+                if (isAmmo)
+                    return "[E] взять патроны +" + ammoAmount + " (" + (def != null ? def.displayName : "универсальные") + ")";
+                if (def == null) return "[E] взять оружие";
+                WeaponSkin skin = WeaponSkins.Get(skinId);
+                string suffix = skin != null && skin.id != "standard" ? " · скин «" + skin.displayName + "»" : "";
+                return "[E] взять " + def.displayName + suffix;
+            }
+        }
 
         private void OnEnable()
         {
@@ -73,17 +83,13 @@ namespace Lazarus
         private void Update()
         {
             if (model == null) return;
-            model.Rotate(Vector3.up, 70f * Time.deltaTime, Space.World);
-            float y = basePosition.y + Mathf.Sin(Time.time * 2f + phase) * 0.08f;
+
+            model.Rotate(Vector3.up, 58f * Time.deltaTime, Space.World);
+            float y = basePosition.y + Mathf.Sin(Time.time * 2f + phase) * 0.07f;
             transform.position = new Vector3(basePosition.x, y, basePosition.z);
 
-            // Кольцо под предметом подсвечивается, только когда игрок навёл взгляд или подошёл вплотную.
-            if (ring != null)
-            {
-                float target = focused ? 0.86f : 0.44f;
-                float s = Mathf.MoveTowards(ring.localScale.x, target, Time.deltaTime * 3.2f);
-                ring.localScale = new Vector3(s, focused ? 0.022f : 0.014f, s);
-            }
+            focusBlend = Mathf.MoveTowards(focusBlend, focused ? 1f : 0f, Time.deltaTime * 6f);
+            model.localScale = Vector3.one * Mathf.Lerp(1f, 1.08f, focusBlend);
         }
 
         public void Collect()
@@ -94,7 +100,7 @@ namespace Lazarus
             }
             else if (def != null)
             {
-                Game.Weapons?.Equip(def);
+                Game.Weapons?.Equip(def, skinId);
             }
 
             Game.Message(isAmmo ? "Патроны подобраны" : "Оружие подобрано: " + def.displayName);
@@ -115,8 +121,32 @@ namespace Lazarus
             return best;
         }
 
-        public static WeaponPickup Create(Vector3 position, WeaponDef definition, bool ammo = false, int amount = 0)
+        public static WeaponPickup Create(Vector3 position, WeaponDef definition, bool ammo = false, int amount = 0,
+            string forcedSkin = null)
         {
+            // Найденное оружие всегда в заводском (стандартном) скине, если скин не задан явно.
+            // Скины не выпадают случайно — их покупают у торговца в лагере.
+            string skin = ammo || definition == null
+                ? null
+                : (string.IsNullOrEmpty(forcedSkin) ? "standard" : forcedSkin);
+            return CreateInternal(position, definition, ammo, amount, skin);
+        }
+
+        public static void Drop(Vector3 position, WeaponDef definition)
+        {
+            Drop(position, definition, null);
+        }
+
+        public static void Drop(Vector3 position, WeaponDef definition, string skinId)
+        {
+            if (string.IsNullOrEmpty(skinId)) skinId = "standard";
+            WeaponPickup pickup = CreateInternal(position, definition, false, 0, skinId);
+            pickup.transform.position = new Vector3(position.x, 0.45f, position.z);
+        }
+
+        private static WeaponPickup CreateInternal(Vector3 position, WeaponDef definition, bool ammo, int amount, string skinId)
+        {
+            if (!ammo && string.IsNullOrEmpty(skinId)) skinId = "standard";
             var go = new GameObject(ammo ? "Ammo" : "Weapon · " + definition.displayName);
             go.transform.position = position + Vector3.up * 0.6f;
 
@@ -124,14 +154,9 @@ namespace Lazarus
             pickup.def = definition;
             pickup.isAmmo = ammo;
             pickup.ammoAmount = amount;
+            pickup.skinId = skinId;
             pickup.BuildVisual(definition);
             return pickup;
-        }
-
-        public static void Drop(Vector3 position, WeaponDef definition)
-        {
-            var pickup = Create(position, definition);
-            pickup.transform.position = new Vector3(position.x, 0.45f, position.z);
         }
 
         private void BuildVisual(WeaponDef definition)
@@ -143,44 +168,87 @@ namespace Lazarus
             model = new GameObject("Model").transform;
             model.SetParent(transform, false);
 
-            Material colored = Game.Materials.Colored(tint);
             Material dark = Game.Materials.DarkMetal;
+            Material brass = Game.Materials.Brass;
 
             if (isAmmo)
             {
-                Part("Box", Vector3.zero, new Vector3(0.45f, 0.3f, 0.32f), Game.Materials.Wood);
-                Part("Stripe", new Vector3(0f, 0.16f, 0f), new Vector3(0.47f, 0.04f, 0.34f), colored);
-            }
-            else
-            {
-                Transform weaponModel = WeaponModelFactory.Build(definition, model, Game.Materials);
-                bool compact = definition != null && (definition.id == "pistol" || definition.id == "deagle" ||
-                                                       definition.id == "uzi" || definition.id == "machete");
-                weaponModel.localPosition = Vector3.zero;
-                weaponModel.localRotation = Quaternion.identity;
-                weaponModel.localScale = Vector3.one * (compact ? 1.7f : 1.25f);
-            }
+                Material crate = Game.Materials.SkinMat("ammo_crate", new Color(0.24f, 0.29f, 0.17f), null, 0.35f, 0.3f);
+                Material crateDark = Game.Materials.SkinMat("ammo_crate_dark", new Color(0.13f, 0.16f, 0.1f), null, 0.3f, 0.22f);
+                Material paper = Game.Materials.SkinMat("ammo_paper", new Color(0.8f, 0.72f, 0.54f), null, 0f, 0.12f);
+                Material label = Game.Materials.SkinMat("ammo_label", tint, null, 0.1f, 0.25f);
+                Material copper = Game.Materials.SkinMat("ammo_copper", new Color(0.78f, 0.42f, 0.2f), null, 0.8f, 0.55f);
 
-            var ringGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ringGo.name = "GlowRing";
-            ringGo.transform.SetParent(transform, false);
-            ringGo.transform.localPosition = new Vector3(0f, -0.58f, 0f);
-            ringGo.transform.localScale = new Vector3(0.44f, 0.014f, 0.44f);
-            Destroy(ringGo.GetComponent<Collider>());
-            ringGo.GetComponent<Renderer>().material = Game.Materials.Colored(tint * 1.4f);
-            ring = ringGo.transform;
-            // Надписи над предметами убраны: название показывает HUD только при взгляде на предмет или вблизи него.
+                // Картонная коробка с крышкой, ярлыком и металлическими углами.
+                Part(PrimitiveType.Cube, "CrateBody", new Vector3(0f, 0f, 0f), new Vector3(0.48f, 0.22f, 0.34f), Vector3.zero, crate);
+                Part(PrimitiveType.Cube, "CrateLid", new Vector3(0f, 0.125f, 0f), new Vector3(0.505f, 0.04f, 0.365f), Vector3.zero, crateDark);
+                Part(PrimitiveType.Cube, "CrateLidInset", new Vector3(0f, 0.15f, 0f), new Vector3(0.32f, 0.012f, 0.2f), Vector3.zero, crate);
+                Part(PrimitiveType.Cube, "StrapA", new Vector3(-0.155f, 0.01f, 0f), new Vector3(0.032f, 0.245f, 0.355f), Vector3.zero, crateDark);
+                Part(PrimitiveType.Cube, "StrapB", new Vector3(0.155f, 0.01f, 0f), new Vector3(0.032f, 0.245f, 0.355f), Vector3.zero, crateDark);
+
+                // Этикетка спереди и сзади.
+                Part(PrimitiveType.Cube, "LabelFront", new Vector3(0f, 0.005f, 0.172f), new Vector3(0.26f, 0.105f, 0.008f), Vector3.zero, paper);
+                Part(PrimitiveType.Cube, "LabelStripeFront", new Vector3(0f, -0.025f, 0.178f), new Vector3(0.26f, 0.028f, 0.005f), Vector3.zero, label);
+                Part(PrimitiveType.Cube, "LabelBack", new Vector3(0f, 0.005f, -0.172f), new Vector3(0.26f, 0.105f, 0.008f), Vector3.zero, paper);
+                Part(PrimitiveType.Cube, "LabelStripeBack", new Vector3(0f, -0.025f, -0.178f), new Vector3(0.26f, 0.028f, 0.005f), Vector3.zero, label);
+
+                // Защёлки и ручки.
+                Part(PrimitiveType.Cube, "Latch", new Vector3(0f, 0.105f, 0.176f), new Vector3(0.07f, 0.05f, 0.014f), Vector3.zero, dark);
+                Part(PrimitiveType.Cube, "LatchBack", new Vector3(0f, 0.105f, -0.176f), new Vector3(0.07f, 0.05f, 0.014f), Vector3.zero, dark);
+                Part(PrimitiveType.Cube, "HandleFront", new Vector3(0f, -0.02f, 0.19f), new Vector3(0.14f, 0.022f, 0.03f), Vector3.zero, dark);
+                Part(PrimitiveType.Sphere, "CornerA", new Vector3(-0.225f, 0.105f, 0.155f), new Vector3(0.04f, 0.04f, 0.04f), Vector3.zero, dark);
+                Part(PrimitiveType.Sphere, "CornerB", new Vector3(0.225f, 0.105f, 0.155f), new Vector3(0.04f, 0.04f, 0.04f), Vector3.zero, dark);
+                Part(PrimitiveType.Sphere, "CornerC", new Vector3(-0.225f, 0.105f, -0.155f), new Vector3(0.04f, 0.04f, 0.04f), Vector3.zero, dark);
+                Part(PrimitiveType.Sphere, "CornerD", new Vector3(0.225f, 0.105f, -0.155f), new Vector3(0.04f, 0.04f, 0.04f), Vector3.zero, dark);
+
+                // Патроны: ряд вертикальных и один лежащий сверху.
+                for (int i = 0; i < 4; i++)
+                {
+                    float x = -0.085f + i * 0.046f;
+                    Part(PrimitiveType.Cylinder, "Round" + i, new Vector3(x, 0.235f, -0.025f),
+                        new Vector3(0.03f, 0.07f, 0.03f), Vector3.zero, brass);
+                    Part(PrimitiveType.Cube, "RoundRim" + i, new Vector3(x, 0.168f, -0.025f),
+                        new Vector3(0.036f, 0.014f, 0.036f), Vector3.zero, dark);
+                    Part(PrimitiveType.Sphere, "RoundTip" + i, new Vector3(x, 0.315f, -0.025f),
+                        new Vector3(0.028f, 0.045f, 0.028f), Vector3.zero, copper);
+                }
+                Part(PrimitiveType.Cylinder, "LooseRound", new Vector3(0.045f, 0.175f, 0.125f),
+                    new Vector3(0.03f, 0.075f, 0.03f), new Vector3(0f, 0f, 78f), brass);
+                Part(PrimitiveType.Sphere, "LooseTip", new Vector3(-0.035f, 0.19f, 0.125f),
+                    new Vector3(0.03f, 0.028f, 0.03f), Vector3.zero, copper);
+            }
+            else if (definition != null)
+            {
+                Transform weaponModel = WeaponModelFactory.Build(definition, model, Game.Materials, skinId);
+                bool compact = WeaponModelFactory.IsCompact(definition.id);
+                bool huge = WeaponModelFactory.IsHuge(definition.id);
+                float scale = compact ? 1.7f : (huge ? 1.05f : 1.25f);
+                float center = WeaponModelFactory.CenterZ(definition.id);
+
+                // Оружие лежит боком на «витрине» и медленно вращается вокруг своей оси.
+                weaponModel.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                weaponModel.localScale = Vector3.one * scale;
+                weaponModel.localPosition = new Vector3(-center * scale, -0.055f * scale, 0f);
+
+                // Небольшая подставка-козлы, чтобы ствол не висел в воздухе.
+                Material standMat = Game.Materials.SkinMat("pickup_stand", new Color(0.16f, 0.15f, 0.14f), null, 0.3f, 0.25f);
+                Part(PrimitiveType.Cube, "StandBase", new Vector3(0f, -0.13f, 0f), new Vector3(0.32f, 0.025f, 0.16f), Vector3.zero, standMat);
+                Part(PrimitiveType.Cube, "StandPostL", new Vector3(-0.12f, -0.065f, 0f), new Vector3(0.025f, 0.12f, 0.05f), Vector3.zero, standMat);
+                Part(PrimitiveType.Cube, "StandPostR", new Vector3(0.12f, -0.065f, 0f), new Vector3(0.025f, 0.12f, 0.05f), Vector3.zero, standMat);
+            }
         }
 
-        private void Part(string name, Vector3 position, Vector3 scale, Material material)
+        private void Part(PrimitiveType type, string name, Vector3 position, Vector3 scale,
+            Vector3 euler, Material material)
         {
-            var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var part = GameObject.CreatePrimitive(type);
             part.name = name;
             part.transform.SetParent(model, false);
             part.transform.localPosition = position;
+            part.transform.localRotation = Quaternion.Euler(euler);
             part.transform.localScale = scale;
             Destroy(part.GetComponent<Collider>());
-            part.GetComponent<Renderer>().material = material;
+            part.GetComponent<Renderer>().sharedMaterial = material;
         }
     }
 }

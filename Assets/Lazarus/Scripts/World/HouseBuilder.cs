@@ -85,6 +85,21 @@ namespace Lazarus
             }
 
             ScatterLoot(c);
+            w.RegisterHouse(position, yaw, style);
+        }
+
+        /// <summary>Полуразмеры основных стен дома без крыльца — для установки кейса вплотную к стене.</summary>
+        public static Vector2 CoreHalfExtents(int style)
+        {
+            switch (style)
+            {
+                case 0: return new Vector2(5.3f, 4.3f);
+                case 1: return new Vector2(7.3f, 5.0f);
+                case 2: return new Vector2(5.8f, 4.5f);
+                case 3: return new Vector2(6.3f, 5.0f);
+                case 4: return new Vector2(8.5f, 4.6f);
+                default: return new Vector2(4.2f, 3.5f);
+            }
         }
 
         public static int StyleNameCount => 6;

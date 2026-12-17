@@ -42,13 +42,112 @@ namespace Lazarus
         private readonly List<ReserveRect> reserved = new List<ReserveRect>();
         private readonly List<PathSeg> paths = new List<PathSeg>();
 
+        public struct HouseSite
+        {
+            public Vector3 position;
+            public float yaw;
+            public Vector2 core;
+        }
+
+        private readonly List<HouseSite> houses = new List<HouseSite>();
+
         public Transform Root => root;
         public Vector3 SpawnPoint { get; private set; }
         public MaterialLibrary M => Game.Materials;
 
+        public void RegisterHouse(Vector3 position, float yaw, int style)
+        {
+            houses.Add(new HouseSite
+            {
+                position = position,
+                yaw = yaw,
+                core = HouseBuilder.CoreHalfExtents(style)
+            });
+        }
+
         public float Ground(float x, float z)
         {
             return Game.Terrain != null ? Game.Terrain.GetHeight(x, z) : 0f;
+        }
+
+        private static bool NearRoad(float x, float z, float margin)
+        {
+            foreach (float line in WorldLayout.RoadLines)
+            {
+                if (Mathf.Abs(x - line) < margin) return true;
+                if (Mathf.Abs(z - line) < margin) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Случайная свободная точка мира (не дорога, не дом, не лагерь) — для первичного спавна кейса.</summary>
+        public Vector3 RandomLootPoint()
+        {
+            float half = size * 0.5f - 34f;
+            for (int attempt = 0; attempt < 400; attempt++)
+            {
+                float x = Random.Range(-half, half);
+                float z = Random.Range(-half, half);
+                Vector3 point = new Vector3(x, 0f, z);
+                if (CampZone.Contains(point)) continue;
+                float dx = x - WorldLayout.Spawn.x;
+                float dz = z - WorldLayout.Spawn.z;
+                if (dx * dx + dz * dz < 45f * 45f) continue;
+                if (!IsFree(x, z, 1.7f)) continue;
+                return new Vector3(x, Ground(x, z), z);
+            }
+
+            // Редкий запасной вариант, если всё занято.
+            Vector3 fallback = new Vector3(WorldLayout.Spawn.x + 60f, 0f, WorldLayout.Spawn.z + 20f);
+            fallback.x = Mathf.Clamp(fallback.x, -half, half);
+            fallback.z = Mathf.Clamp(fallback.z, -half, half);
+            fallback.y = Ground(fallback.x, fallback.z);
+            return fallback;
+        }
+
+        /// <summary>Случайная точка у стены жилого дома или избушки (не у крыльца и не на дороге).</summary>
+        public bool RandomHouseWallPoint(out Vector3 position, out float yaw)
+        {
+            position = Vector3.zero;
+            yaw = 0f;
+            if (houses.Count == 0) return false;
+
+            for (int attempt = 0; attempt < 120; attempt++)
+            {
+                HouseSite site = houses[Random.Range(0, houses.Count)];
+                Vector2 core = site.core;
+                int side = Random.Range(0, 3); // левая, правая или задняя стена; фасад с крыльцом не трогаем
+                Vector3 local;
+                Vector3 outward;
+                if (side == 0)
+                {
+                    local = new Vector3(-(core.x + 0.95f), 0f, Random.Range(-core.y + 0.9f, core.y - 0.9f));
+                    outward = Vector3.left;
+                }
+                else if (side == 1)
+                {
+                    local = new Vector3(core.x + 0.95f, 0f, Random.Range(-core.y + 0.9f, core.y - 0.9f));
+                    outward = Vector3.right;
+                }
+                else
+                {
+                    local = new Vector3(Random.Range(-core.x + 1.1f, core.x - 1.1f), 0f, -(core.y + 0.95f));
+                    outward = Vector3.back;
+                }
+
+                Quaternion rotation = Quaternion.Euler(0f, site.yaw, 0f);
+                Vector3 world = site.position + rotation * local;
+                if (CampZone.Contains(world)) continue;
+                // Не ставим кейс на дорогу, тротуар или вплотную к ним.
+                if (NearRoad(world.x, world.z, WorldLayout.RoadHalfWidth + WorldLayout.RoadHalfWidth * 0.5f + 1.1f)) continue;
+
+                Vector3 dir = rotation * outward;
+                position = new Vector3(world.x, Ground(world.x, world.z), world.z);
+                yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                return true;
+            }
+
+            return false;
         }
 
         public void Build(int seed, float worldSize)
@@ -748,7 +847,7 @@ namespace Lazarus
         }
     }
 
-    /// <summary>День = пауза между волнами, ночь = сама волна.</summary>
+    /// <summary>Атмосфера мира. В бесконечном режиме царит ночь: так заметнее жёлтые глаза зомби и огонь лагеря.</summary>
     public class EnvironmentCycle : MonoBehaviour
     {
         private Light sun;
@@ -758,6 +857,13 @@ namespace Lazarus
         public void SetNight(bool value)
         {
             targetNight = value ? 1f : 0f;
+        }
+
+        public void SetNightInstant(bool value)
+        {
+            targetNight = value ? 1f : 0f;
+            night = targetNight;
+            Apply();
         }
 
         private void Start()
@@ -783,7 +889,11 @@ namespace Lazarus
 
         private void Apply()
         {
-            if (sun == null) return;
+            if (sun == null)
+            {
+                // Start() создаёт солнце; если ночь включили раньше, параметры применятся в Start/Update.
+                return;
+            }
 
             sun.intensity = Mathf.Lerp(1.3f, 0.12f, night);
             sun.color = Color.Lerp(new Color(1f, 0.96f, 0.87f), new Color(0.55f, 0.65f, 1f), night);
