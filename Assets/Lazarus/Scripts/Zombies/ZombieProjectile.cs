@@ -56,7 +56,8 @@ namespace Lazarus
             done = true;
             Vector3 point = target;
 
-            if (Game.Player != null && Game.Player.health != null && !Game.Player.health.IsDead && !CampZone.PlayerInside)
+            if (Game.Player != null && Game.Player.health != null && !Game.Player.health.IsDead &&
+                !CampZone.PlayerInside && !RvController.PlayerProtected)
             {
                 float dist = Vector3.Distance(Game.Player.transform.position + Vector3.up * 1.1f, point);
                 if (dist <= 2.0f)

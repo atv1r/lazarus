@@ -19,6 +19,8 @@ namespace Lazarus
         public static WorldTerrain Terrain;
         public static WorkbenchUI Workbench;
         public static RouletteUI Roulette;
+        public static RvController Rv;
+        public static RvUpgradeUI RvUi;
         public static System.Random Rng;
         public static int Kills;
         public static int Score;
@@ -89,6 +91,7 @@ namespace Lazarus
             Game.Hud = gameObject.AddComponent<HUD>();
             Game.Workbench = gameObject.AddComponent<WorkbenchUI>();
             Game.Roulette = gameObject.AddComponent<RouletteUI>();
+            Game.RvUi = gameObject.AddComponent<RvUpgradeUI>();
 
             Game.Player = FirstPersonController.Create(Game.World.SpawnPoint, worldSize * 0.5f - 20f, WorldLayout.SpawnYaw);
             Game.Weapons = Game.Player.GetComponent<WeaponController>();
@@ -101,15 +104,16 @@ namespace Lazarus
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-            Game.Message("LAZARUS: лагерь — безопасная зона. Кейс-рулетка стоит в лагере у костра, торговец в ларьке продаёт скины и улучшает оружие. Монеты: +10 за попадание, +100 за убийство.");
-            Debug.Log("[Lazarus] Запущен: мир " + worldSize + "м, бесконечные раунды, лагерь-убежище, кейс-рулетка и лавка торговца готовы.");
+            Game.Message("LAZARUS: лагерь — безопасная зона. У дороги ждёт дом на колёсах, а в ангаре через дорогу механик ставит на него обвес. В лагере — торговец и кейс-рулетка.");
+            Debug.Log("[Lazarus] Запущен: мир " + worldSize + "м, бесконечные раунды, лагерь-убежище, кейс-рулетка, лавка торговца, дом на колёсах и ангар готовы.");
         }
 
         private void Update()
         {
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame &&
-                !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && WorkbenchUI.ClosedFrame != Time.frameCount)
+                !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !RvUpgradeUI.IsOpen &&
+                WorkbenchUI.ClosedFrame != Time.frameCount && RvUpgradeUI.ClosedFrame != Time.frameCount)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;

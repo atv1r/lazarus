@@ -10,8 +10,9 @@ namespace Lazarus
 
         private void Update()
         {
-            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen) return;
-            if (WorkbenchUI.ClosedFrame == Time.frameCount) return;
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen) return;
+            if (RvController.PlayerSeated) return;
+            if (WorkbenchUI.ClosedFrame == Time.frameCount || RvUpgradeUI.ClosedFrame == Time.frameCount) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (Keyboard.current == null) return;
 

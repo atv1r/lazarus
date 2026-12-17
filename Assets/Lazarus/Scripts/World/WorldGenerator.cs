@@ -168,11 +168,16 @@ namespace Lazarus
             Roads();
             Blocks();
             Camp();
+
+            // Дом на колёсах у дороги рядом с лагерем: резервируем место до деревьев и травы.
+            Reserve(WorldLayout.RvParking.x, WorldLayout.RvParking.z, WorldLayout.RvReserveHalfX, WorldLayout.RvReserveHalfZ);
+            RvBuilder.Build(this, WorldLayout.RvParking, WorldLayout.RvParkingYaw, root);
+
             Vegetation();
             Grass();
             SparseWorldLoot();
 
-            Debug.Log("[Lazarus] Мир собран: дороги, дома, поля, заводы, лагерь и лес. Трава: " + grassCount + " пучков.");
+            Debug.Log("[Lazarus] Мир собран: дороги, дома, поля, заводы, лагерь, дом на колёсах и ангар. Трава: " + grassCount + " пучков.");
         }
 
         // =====================================================================
@@ -420,6 +425,13 @@ namespace Lazarus
                 {
                     Vector3 center = WorldLayout.BlockCenter(gx, gz);
                     BlockKind kind = WorldLayout.KindOf(gx, gz);
+
+                    // Квартал сразу через дорогу от лагеря отдан под ангар-автомастерскую.
+                    if (gx == 0 && gz == -1)
+                    {
+                        HangarBuilder.Build(this, center);
+                        continue;
+                    }
 
                     if (kind == BlockKind.Residential)
                     {
@@ -811,6 +823,11 @@ namespace Lazarus
                 Vector3 p = Random.value < 0.5f
                     ? new Vector3(line + side * off, 0.06f, along)
                     : new Vector3(along, 0.06f, line + side * off);
+
+                // Не кладём лут под домом на колёсах и на подъезде к ангару.
+                if (Mathf.Abs(p.x - WorldLayout.RvParking.x) < WorldLayout.RvReserveHalfX + 0.65f &&
+                    Mathf.Abs(p.z - WorldLayout.RvParking.z) < WorldLayout.RvReserveHalfZ + 0.4f) continue;
+                if (p.x > 4f && p.x < 30f && Mathf.Abs(p.z - WorldLayout.Hangar.z) < 6.5f) continue;
 
                 float roll = Random.value;
                 if (roll < 0.52f)

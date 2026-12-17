@@ -24,6 +24,10 @@ namespace Lazarus
         private float verticalVelocity;
         private float recoil;
         private float bobTime;
+        private bool controlEnabled = true;
+
+        /// <summary>Свободное управление персонажем (не отключено посадкой в транспорт).</summary>
+        public bool ControlEnabled => controlEnabled;
 
         public static FirstPersonController Create(Vector3 position, float worldBound, float startYaw = 0f)
         {
@@ -82,7 +86,33 @@ namespace Lazarus
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             verticalVelocity = 0f;
             if (wasEnabled) controller.enabled = true;
-            if (viewCamera != null) viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            if (viewCamera != null)
+            {
+                viewCamera.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+                viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            }
+        }
+
+        /// <summary>Включить/выключить управление (например, при посадке в дом на колёсах).</summary>
+        public void SetControlEnabled(bool value)
+        {
+            controlEnabled = value;
+            if (controller == null) controller = GetComponent<CharacterController>();
+            if (controller != null) controller.enabled = value;
+            if (!value)
+            {
+                verticalVelocity = 0f;
+                recoil = 0f;
+            }
+        }
+
+        /// <summary>Перенести пешего игрока вместе с движущейся платформой (пол/крыша дома на колёсах).</summary>
+        public void ApplyPlatformMotion(Vector3 newPosition, float deltaYaw)
+        {
+            if (controller == null || !controller.enabled) return;
+            transform.position = newPosition;
+            yaw += deltaYaw;
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
         }
 
         private void Start()
@@ -114,7 +144,8 @@ namespace Lazarus
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
             if (keyboard == null || mouse == null || controller == null) return;
-            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen) return;
+            if (!controlEnabled) return;
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || RvController.PlayerSeated) return;
 
             if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
             {

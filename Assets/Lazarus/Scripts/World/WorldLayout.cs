@@ -20,6 +20,16 @@ namespace Lazarus
         public static readonly Vector3 CampPathStart = new Vector3(-33f, 0f, -40f);
         public static readonly Vector3 CampPathEnd = new Vector3(-7f, 0f, -40f);
 
+        // Дом на колёсах стоит у дороги севернее тропинки к лагерю (вся площадка в ровном коридоре дороги).
+        public static readonly Vector3 RvParking = new Vector3(-7.7f, 0f, -29.5f);
+        public const float RvParkingYaw = 0f;
+        public const float RvReserveHalfX = 3.35f;
+        public const float RvReserveHalfZ = 6.2f;
+
+        // Ангар-автомастерская в квартале сразу через дорогу от лагеря; ворота смотрят на запад (к дороге x = 0).
+        public static readonly Vector3 Hangar = new Vector3(40f, 0f, -40f);
+        public const float HangarYaw = 270f;
+
         // Лесные избушки: по одной в каждом лесном квартале (кроме лагерного), у восточной дороги квартала.
         public static readonly Vector3[] CabinSites =
         {

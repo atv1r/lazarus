@@ -91,12 +91,17 @@ namespace Lazarus
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
 
+            bool seated = RvController.PlayerSeated;
+            if (viewModelRoot != null && viewModelRoot.gameObject.activeSelf == seated)
+                viewModelRoot.gameObject.SetActive(!seated);
+
             UpdateAimTarget(mouse);
             AnimateViewModel(Time.deltaTime);
             UpdateMeleeSwing();
 
             if (keyboard == null || mouse == null || cameraTransform == null) return;
-            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || Cursor.lockState != CursorLockMode.Locked) return;
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || seated) return;
+            if (Cursor.lockState != CursorLockMode.Locked) return;
             if (player != null && player.health != null && player.health.IsDead) return;
 
             if (keyboard.digit1Key.wasPressedThisFrame) Select(0);
@@ -129,6 +134,7 @@ namespace Lazarus
             WeaponDef def = CurrentDef;
             bool allowed = mouse != null && def != null && WeaponModelFactory.CanAim(def) && !reloading &&
                            !meleeSwinging && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen &&
+                           !RvUpgradeUI.IsOpen && !RvController.PlayerSeated &&
                            Cursor.lockState == CursorLockMode.Locked &&
                            (player == null || player.health == null || !player.health.IsDead);
             aimTarget = allowed && mouse.rightButton.isPressed ? 1f : 0f;

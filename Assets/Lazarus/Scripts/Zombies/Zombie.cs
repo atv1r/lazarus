@@ -236,9 +236,13 @@ namespace Lazarus
             {
                 nextAttack = Time.time + attackInterval;
                 rig?.PlayAttack();
-                if (IsBoss)
-                    Effects.Impact(playerPos + Vector3.up * 0.8f, Vector3.up, new Color(1f, 0.55f, 0.2f));
-                Game.Player.health.Damage(damage, health);
+                // Доски на окнах дома на колёсах не дают зомби дотянуться до игрока внутри.
+                if (!RvController.PlayerProtected)
+                {
+                    if (IsBoss)
+                        Effects.Impact(playerPos + Vector3.up * 0.8f, Vector3.up, new Color(1f, 0.55f, 0.2f));
+                    Game.Player.health.Damage(damage, health);
+                }
             }
         }
 
