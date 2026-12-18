@@ -59,8 +59,11 @@ namespace Lazarus
             if (Game.Player != null && Game.Player.health != null && !Game.Player.health.IsDead &&
                 !CampZone.PlayerInside && !RvController.PlayerProtected)
             {
-                float dist = Vector3.Distance(Game.Player.transform.position + Vector3.up * 1.1f, point);
-                if (dist <= 2.0f)
+                Vector3 chest = Game.Player.transform.position + Vector3.up * 1.1f;
+                float dist = Vector3.Distance(chest, point);
+                // Кислота не прожигает корпус RV: если между точкой попадания и игроком стена/крыша, урона нет.
+                // Игрок на крыше получает урон (отрезок до него не пересекает корпус).
+                if (dist <= 2.0f && !Zombie.LineBlocked(point, chest))
                     Game.Player.health.Damage(damage, owner != null ? owner.health : null);
             }
 

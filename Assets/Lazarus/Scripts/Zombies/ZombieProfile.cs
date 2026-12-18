@@ -22,7 +22,7 @@ namespace Lazarus
         public float hpMult = 1f;
         public float damageMult = 1f;
         public float speedMult = 1f;
-        public float attackRange = 1.9f;
+        public float attackRange = 1.7f;
         public float attackInterval = 1.3f;
         public float heightScale = 1f;
         public float bulk = 1f;
@@ -40,21 +40,21 @@ namespace Lazarus
         {
             kind = ZombieKind.Walker, title = "Ходок",
             hpMult = 1f, damageMult = 1f, speedMult = 1f,
-            attackRange = 1.9f, attackInterval = 1.35f, heightScale = 1.02f, bulk = 1f, score = 10
+            attackRange = 1.7f, attackInterval = 1.35f, heightScale = 1.02f, bulk = 1f, score = 10
         };
 
         private static readonly ZombieProfile Runner = new ZombieProfile
         {
             kind = ZombieKind.Runner, title = "Бегун",
             hpMult = 0.66f, damageMult = 0.86f, speedMult = 1.72f,
-            attackRange = 1.75f, attackInterval = 0.85f, heightScale = 0.97f, bulk = 0.9f, score = 16
+            attackRange = 1.6f, attackInterval = 0.85f, heightScale = 0.97f, bulk = 0.9f, score = 16
         };
 
         private static readonly ZombieProfile Crawler = new ZombieProfile
         {
             kind = ZombieKind.Crawler, title = "Ползун",
             hpMult = 0.48f, damageMult = 0.78f, speedMult = 1.14f,
-            attackRange = 1.65f, attackInterval = 1.0f, heightScale = 1.0f, bulk = 0.92f, score = 14,
+            attackRange = 1.4f, attackInterval = 1.0f, heightScale = 1.0f, bulk = 0.92f, score = 14,
             crawler = true
         };
 
@@ -62,7 +62,7 @@ namespace Lazarus
         {
             kind = ZombieKind.Bloater, title = "Толстяк",
             hpMult = 2.85f, damageMult = 1.12f, speedMult = 0.66f,
-            attackRange = 2.05f, attackInterval = 1.85f, heightScale = 1.16f, bulk = 1.42f, score = 30,
+            attackRange = 1.85f, attackInterval = 1.85f, heightScale = 1.16f, bulk = 1.42f, score = 30,
             explodes = true
         };
 
@@ -70,7 +70,7 @@ namespace Lazarus
         {
             kind = ZombieKind.Spitter, title = "Плевун",
             hpMult = 0.92f, damageMult = 0.95f, speedMult = 0.84f,
-            attackRange = 1.85f, attackInterval = 1.5f, heightScale = 1.0f, bulk = 0.96f, score = 25,
+            attackRange = 1.65f, attackInterval = 1.5f, heightScale = 1.0f, bulk = 0.96f, score = 25,
             ranged = true
         };
 
@@ -78,7 +78,7 @@ namespace Lazarus
         {
             kind = ZombieKind.Armored, title = "Броневик",
             hpMult = 1.85f, damageMult = 1.1f, speedMult = 0.82f,
-            attackRange = 2.0f, attackInterval = 1.5f, heightScale = 1.08f, bulk = 1.14f, score = 28,
+            attackRange = 1.75f, attackInterval = 1.5f, heightScale = 1.08f, bulk = 1.14f, score = 28,
             armored = true
         };
 
@@ -86,7 +86,7 @@ namespace Lazarus
         {
             kind = ZombieKind.Boss, title = "МУТАНТ",
             hpMult = 8.5f, damageMult = 1.85f, speedMult = 0.9f,
-            attackRange = 2.2f, attackInterval = 2.2f, heightScale = 2f, bulk = 1.75f, score = 250,
+            attackRange = 2.0f, attackInterval = 2.2f, heightScale = 2f, bulk = 1.75f, score = 250,
             boss = true
         };
 

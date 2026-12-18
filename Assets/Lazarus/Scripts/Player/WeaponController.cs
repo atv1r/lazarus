@@ -102,7 +102,7 @@ namespace Lazarus
             UpdateMeleeSwing();
 
             if (keyboard == null || mouse == null || cameraTransform == null) return;
-            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || seated) return;
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || ClothingUI.IsOpen || seated) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (player != null && player.health != null && player.health.IsDead) return;
 
@@ -136,7 +136,7 @@ namespace Lazarus
             WeaponDef def = CurrentDef;
             bool allowed = mouse != null && def != null && WeaponModelFactory.CanAim(def) && !reloading &&
                            !meleeSwinging && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen &&
-                           !RvUpgradeUI.IsOpen && !RvController.PlayerSeated &&
+                           !RvUpgradeUI.IsOpen && !ClothingUI.IsOpen && !RvController.PlayerSeated &&
                            Cursor.lockState == CursorLockMode.Locked &&
                            (player == null || player.health == null || !player.health.IsDead);
             aimTarget = allowed && mouse.rightButton.isPressed ? 1f : 0f;

@@ -115,7 +115,7 @@ namespace Lazarus
             nav.acceleration = 14f * Mathf.Clamp(s, 0.85f, 1.8f);
             nav.radius = p.crawler ? 0.32f : Mathf.Clamp(0.37f * Mathf.Max(1f, s) * (p.bulk > 1.2f ? 1.08f : 1f), 0.3f, 1.05f);
             nav.height = p.crawler ? 0.85f : Mathf.Clamp(1.85f * s, 1.3f, 5.2f);
-            nav.stoppingDistance = Mathf.Max(0.65f, zombie.attackRange * 0.72f);
+            nav.stoppingDistance = Mathf.Max(0.70f, zombie.attackRange * 0.80f);
             nav.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
             nav.avoidancePriority = p.boss ? 5 : Random.Range(35, 80);
             nav.updateRotation = false;
@@ -214,10 +214,14 @@ namespace Lazarus
                 step.y = 0f;
                 if (step.magnitude > 0.01f)
                 {
-                    transform.position += step.normalized * moveSpeed * dt;
+                    Vector3 next = transform.position + step.normalized * moveSpeed * dt;
+                    if (!InsideRvHull(next)) transform.position = next;
                     FaceDirection(step, dt);
                 }
             }
+
+            // Страховка на случай, если агент/физика всё же завели зомби внутрь корпуса RV.
+            PushOutOfRv();
 
             float speed = 0f;
             if (agent != null && agent.enabled && agent.isOnNavMesh)
@@ -237,13 +241,171 @@ namespace Lazarus
                 nextAttack = Time.time + attackInterval;
                 rig?.PlayAttack();
                 // Доски на окнах дома на колёсах не дают зомби дотянуться до игрока внутри.
-                if (!RvController.PlayerProtected)
+                // Ближний удар проверяет высоту и прямую видимость: сквозь корпус/крышу RV не достаёт,
+                // а игрока на крыше нельзя ударить с земли.
+                if (!RvController.PlayerProtected && CanMeleeHit(playerPos))
                 {
                     if (IsBoss)
                         Effects.Impact(playerPos + Vector3.up * 0.8f, Vector3.up, new Color(1f, 0.55f, 0.2f));
                     Game.Player.health.Damage(damage, health);
                 }
             }
+        }
+
+        private static readonly RaycastHit[] MeleeHits = new RaycastHit[24];
+
+        /// <summary>Точка внутри салона RV (пол 0.78, потолок 4.0, ширина ±1.65): считается по локальным осям машины.</summary>
+        private static bool InsideRvCabin(RvController rv, Vector3 worldPos)
+        {
+            if (rv == null) return false;
+            Vector3 local = rv.transform.InverseTransformPoint(worldPos);
+            return local.y > 0.42f && local.y < 4.05f &&
+                   Mathf.Abs(local.x) < 1.62f && local.z > -5.0f && local.z < 4.95f;
+        }
+
+        /// <summary>
+        /// Может ли зомби дотянуться до игрока рукой. Проверяется:
+        /// 1) досягаемость по высоте (с земли до крыши RV не достать);
+        /// 2) если игрок в салоне RV, а зомби снаружи — удар заблокирован, даже если рука проходит через проём окна/двери;
+        /// 3) капсула игрока (CharacterController) по нескольким точкам: кисть/голова зомби → низ, центр, верх капсулы и голова;
+        ///    сфера-луч радиусом 0.12 не должна упираться в стены/дверцы/корпус до цели.
+        /// </summary>
+        private bool CanMeleeHit(Vector3 playerPos)
+        {
+            bool crawler = profile != null && profile.crawler;
+            float sc = Mathf.Max(0.9f, scale);
+
+            // 1. Высота: игрок на крыше RV или высоко на платформе — с земли не достать.
+            float vertical = playerPos.y - transform.position.y;
+            float reachUp = (crawler ? 0.6f : 1.55f) * sc + 0.2f;
+            if (vertical > reachUp) return false;
+            if (vertical < -2.4f) return false;
+
+            // 2. Игрок внутри салона, зомби снаружи — сквозь корпус/окна не дотянуться.
+            RvController rv = Game.Rv != null ? Game.Rv : RvController.Instance;
+            if (rv != null)
+            {
+                bool playerInCabin = InsideRvCabin(rv, playerPos + Vector3.up * 1.0f);
+                bool zombieInCabin = InsideRvCabin(rv, transform.position + Vector3.up * 0.9f);
+                if (playerInCabin != zombieInCabin) return false;
+            }
+
+            // 3. Капсула игрока из CharacterController.
+            float axisBottom, axisTop, centerY, radius;
+            Vector3 basePos = playerPos;
+            CharacterController cc = Game.Player != null ? Game.Player.GetComponent<CharacterController>() : null;
+            if (cc != null)
+            {
+                radius = Mathf.Max(0.2f, cc.radius);
+                float height = Mathf.Max(cc.height, radius * 2f);
+                centerY = cc.center.y;
+                basePos = cc.transform.position;
+                axisBottom = centerY - (height * 0.5f - radius);
+                axisTop = centerY + (height * 0.5f - radius);
+            }
+            else
+            {
+                radius = 0.35f;
+                centerY = 0.9f;
+                axisBottom = 0.55f;
+                axisTop = 1.25f;
+            }
+
+            Vector3 pBottom = basePos + Vector3.up * axisBottom;
+            Vector3 pCenter = basePos + Vector3.up * centerY;
+            Vector3 pTop = basePos + Vector3.up * axisTop;
+            Vector3 pHead = basePos + Vector3.up * 1.6f;
+
+            // Кисть (вытянутая вперёд рука) и голова как источники удара.
+            Vector3 hand = transform.position + Vector3.up * ((crawler ? 0.45f : 1.15f) * sc) + transform.forward * (0.24f * sc);
+            Vector3 head = rig != null
+                ? rig.HeadPosition
+                : transform.position + Vector3.up * ((crawler ? 0.55f : 1.45f) * sc);
+
+            if (ReachClear(hand, pBottom) || ReachClear(hand, pCenter) || ReachClear(hand, pTop) || ReachClear(hand, pHead))
+                return true;
+            if (ReachClear(head, pCenter) || ReachClear(head, pTop) || ReachClear(head, pHead))
+                return true;
+            return false;
+        }
+
+        /// <summary>Свободен ли «кулак» (сфера 0.12) от источника до точки на теле игрока.</summary>
+        private static bool ReachClear(Vector3 from, Vector3 target)
+        {
+            Vector3 d = target - from;
+            float dist = d.magnitude;
+            if (dist < 0.05f) return true;
+            Vector3 dir = d / dist;
+            int count = Physics.SphereCastNonAlloc(from, 0.12f, dir, MeleeHits, dist, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = MeleeHits[i];
+                Collider col = hit.collider;
+                if (col == null || col.isTrigger) continue;
+                if (col.GetComponentInParent<Zombie>() != null) continue;
+                if (col.GetComponentInParent<FirstPersonController>() != null) continue;
+                if (col.GetComponentInParent<WorldTerrain>() != null) continue;
+                // Препятствие только если оно реально встретилось до цели (касание у самой цели не в счёт).
+                if (hit.distance < dist - 0.06f) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Есть ли на отрезке между точками непрозрачная преграда (кроме зомби, игрока и рельефа).</summary>
+        public static bool LineBlocked(Vector3 from, Vector3 to)
+        {
+            Vector3 d = to - from;
+            float dist = d.magnitude;
+            if (dist < 0.05f) return false;
+            RaycastHit[] hits = Physics.RaycastAll(from, d / dist, dist, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null || col.isTrigger) continue;
+                if (col.GetComponentInParent<Zombie>() != null) continue;
+                if (col.GetComponentInParent<FirstPersonController>() != null) continue;
+                if (col.GetComponentInParent<WorldTerrain>() != null) continue;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Находится ли точка внутри габарита корпуса RV (не на крыше).</summary>
+        private static bool InsideRvHull(Vector3 worldPos)
+        {
+            RvController rv = Game.Rv != null ? Game.Rv : RvController.Instance;
+            if (rv == null) return false;
+            Vector3 local = rv.transform.InverseTransformPoint(worldPos);
+            return local.y < 3.95f && Mathf.Abs(local.x) < 2.0f && local.z > -5.45f && local.z < 5.35f;
+        }
+
+        /// <summary>Выталкивает зомби из габарита RV, если он оказался внутри (навигация/физика не сработали).</summary>
+        private void PushOutOfRv()
+        {
+            RvController rv = Game.Rv != null ? Game.Rv : RvController.Instance;
+            if (rv == null) return;
+            Vector3 local = rv.transform.InverseTransformPoint(transform.position);
+            if (local.y >= 3.95f || Mathf.Abs(local.x) >= 2.0f || local.z <= -5.45f || local.z >= 5.35f) return;
+
+            float right = 2.0f - local.x, left = local.x + 2.0f;
+            float front = 5.35f - local.z, back = local.z + 5.45f;
+            float best = right;
+            int mode = 0;
+            if (left < best) { best = left; mode = 1; }
+            if (front < best) { best = front; mode = 2; }
+            if (back < best) { best = back; mode = 3; }
+            switch (mode)
+            {
+                case 0: local.x = 2.03f; break;
+                case 1: local.x = -2.03f; break;
+                case 2: local.z = 5.38f; break;
+                default: local.z = -5.48f; break;
+            }
+
+            Vector3 world = rv.transform.TransformPoint(local);
+            world.y = transform.position.y;
+            transform.position = world;
+            if (agent != null && agent.enabled && agent.isOnNavMesh) agent.Warp(world);
         }
 
         private void MoveTo(Vector3 destination, float speed)
@@ -282,6 +444,7 @@ namespace Lazarus
                 }
                 if (agent.velocity.sqrMagnitude > 0.05f) FaceDirection(agent.velocity, dt);
             }
+            PushOutOfRv();
 
             float speed = agent != null && agent.enabled && agent.isOnNavMesh ? agent.velocity.magnitude : 0f;
             rig?.Animate(dt, speed, Time.time);
@@ -364,7 +527,9 @@ namespace Lazarus
                 if (Game.Player != null && Game.Player.health != null && !Game.Player.health.IsDead && !CampZone.PlayerInside)
                 {
                     float d = Vector3.Distance(Game.Player.transform.position, deathPos);
-                    if (d <= 4.8f)
+                    Vector3 burstFrom = deathPos + Vector3.up * 0.9f;
+                    Vector3 burstTo = Game.Player.transform.position + Vector3.up * 1.1f;
+                    if (d <= 4.8f && !LineBlocked(burstFrom, burstTo))
                     {
                         Game.Player.health.Damage(damage * 0.9f, health);
                         Game.Message("Толстяк взорвался кислотой!");
@@ -373,7 +538,10 @@ namespace Lazarus
             }
 
             if (IsBoss)
+            {
+                GameStats.BossKills++;
                 Game.Message("МУТАНТ ПОВЕРЖЕН!");
+            }
 
             DropLoot(deathPos);
         }

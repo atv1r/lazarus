@@ -25,14 +25,15 @@ namespace Lazarus
 
         private void Update()
         {
-            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen)
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || ClothingUI.IsOpen)
             {
                 Game.Hud?.ClearPrompt();
                 WeaponPickup.SetFocus(null);
                 return;
             }
             if (RvController.PlayerSeated) return;
-            if (WorkbenchUI.ClosedFrame == Time.frameCount || RvUpgradeUI.ClosedFrame == Time.frameCount) return;
+            if (WorkbenchUI.ClosedFrame == Time.frameCount || RvUpgradeUI.ClosedFrame == Time.frameCount ||
+                ClothingUI.ClosedFrame == Time.frameCount) return;
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 Game.Hud?.ClearPrompt();
@@ -137,6 +138,20 @@ namespace Lazarus
             float dist = to.magnitude;
             if (dist < 0.25f) return false;
 
+            // Сиденья RV находятся внутри корпуса: для игрока, стоящего в салоне, коллайдеры
+            // собственного дома на колёсах не должны считаться преградой (иначе подиум сиденья
+            // перекрывает якорь и подсказка «Сесть» не появляется). Снаружи корпус по-прежнему перекрывает.
+            RvSeat seat = target != null ? target.GetComponentInParent<RvSeat>() : null;
+            RvController rv = seat != null ? seat.rv : null;
+            string seatPrefix = target != null ? target.name.Replace("Anchor", "") : null;
+            bool insideRv = false;
+            if (rv != null)
+            {
+                Vector3 local = rv.transform.InverseTransformPoint(transform.position);
+                insideRv = local.y > 0.4f && local.y < 4.05f &&
+                           Mathf.Abs(local.x) < 1.58f && local.z > -5.0f && local.z < 4.95f;
+            }
+
             int count = Physics.RaycastNonAlloc(eye, to / dist, raycastHits, dist, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
@@ -144,6 +159,9 @@ namespace Lazarus
                 Collider col = hit.collider;
                 if (col == null) continue;
                 if (target != null && col.transform.IsChildOf(target)) continue;
+                // Из салона детали самого сиденья (подиум, основание) не преграда; перегородка и стены — преграда.
+                if (insideRv && rv != null && seatPrefix != null && col.GetComponentInParent<RvController>() == rv &&
+                    col.name.StartsWith(seatPrefix)) continue;
                 if (col.GetComponentInParent<FirstPersonController>() != null) continue;
                 if (hit.distance < dist - SightSlack) return true;
             }

@@ -78,6 +78,7 @@ namespace Lazarus
             restGo.AddComponent<RestSpot>();
 
             TraderStall(w, camp, new Vector3(-6.0f, 0f, -2.2f), 52f);
+            ClothingStall(w, camp, new Vector3(8.4f, 0f, -1.2f), -78f);
             WorkbenchProps(w, camp, new Vector3(5.1f, 0f, 2.7f), 14f);
 
             // Флаг лагеря.
@@ -383,6 +384,186 @@ namespace Lazarus
             // Коробка с патронами на ящике — подобрать можно, подойдя к ящику.
             w.Prim("CampAmmoBox", new Vector3(0f, 0.95f, 0f), new Vector3(0.46f, 0.16f, 0.3f), M.Wood, propsRoot, false);
             WeaponPickup.Create(propsRoot.TransformPoint(new Vector3(0f, 1.04f, 0f)), WeaponDatabase.ById("pistol"), true, 12);
+        }
+
+        /// <summary>
+        /// Ателье-гардероб: прилавок с тканью и нитками, навес в бирюзово-кремовую полоску,
+        /// вывеска с вешалкой, стойка с рубашками и манекен в пальто. За прилавком — портной (CampNpc).
+        /// </summary>
+        private static void ClothingStall(WorldGenerator w, Transform parent, Vector3 localPos, float yaw)
+        {
+            MaterialLibrary M = w.M;
+            Material plankA = M.Colored(new Color(0.38f, 0.27f, 0.17f));
+            Material plankB = M.Colored(new Color(0.3f, 0.21f, 0.13f));
+            Material plankDark = M.Colored(new Color(0.22f, 0.15f, 0.09f));
+            Material counterTop = M.Colored(new Color(0.52f, 0.38f, 0.22f));
+            Material awningTeal = M.Colored(new Color(0.16f, 0.42f, 0.42f));
+            Material awningCream = M.Colored(new Color(0.86f, 0.8f, 0.64f));
+            Material cream = M.Colored(new Color(0.86f, 0.8f, 0.64f));
+            Material fabric = M.Colored(new Color(0.62f, 0.24f, 0.3f));
+            Material denim = M.Colored(new Color(0.22f, 0.34f, 0.5f));
+            Material khaki = M.Colored(new Color(0.48f, 0.42f, 0.28f));
+            Material metal = M.DarkMetal;
+
+            var stall = new GameObject("ClothingStall").transform;
+            stall.SetParent(parent, false);
+            stall.localPosition = localPos;
+            stall.localRotation = Quaternion.Euler(0f, yaw, 0f);
+
+            // ---------- Прилавок ----------
+            w.Prim("CounterBody", new Vector3(0f, 0.5f, 0.55f), new Vector3(3.4f, 1.0f, 0.6f), plankA, stall, true);
+            for (int i = 0; i < 7; i++)
+            {
+                float x = -1.44f + i * 0.48f;
+                w.Prim("CounterPanel" + i, new Vector3(x, 0.5f, 0.858f), new Vector3(0.46f, 0.94f, 0.04f),
+                    i % 2 == 0 ? plankA : plankB, stall, false);
+            }
+            w.Prim("CounterTop", new Vector3(0f, 1.05f, 0.55f), new Vector3(3.72f, 0.1f, 0.92f), counterTop, stall, false);
+            w.Prim("CounterTopEdge", new Vector3(0f, 1.0f, 1.0f), new Vector3(3.76f, 0.06f, 0.06f), M.Brass, stall, false);
+
+            // ---------- Задняя стенка, боковины и стойки ----------
+            w.Prim("BackWall", new Vector3(0f, 1.18f, -0.95f), new Vector3(3.6f, 2.36f, 0.1f), plankA, stall, true);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 1.76f;
+                w.Prim("SideWall", new Vector3(x, 1.18f, -0.05f), new Vector3(0.08f, 2.36f, 1.85f), plankB, stall, false);
+                w.Prim("FrontPost", new Vector3(x, 1.28f, 0.88f), new Vector3(0.11f, 2.56f, 0.11f), plankDark, stall, false);
+                w.Prim("FrontPostCap", new Vector3(x, 2.56f, 0.88f), new Vector3(0.17f, 0.08f, 0.17f), M.Brass, stall, false);
+                w.PrimEuler("PostBrace", new Vector3(side * 1.66f, 2.28f, 0.58f), new Vector3(0.07f, 0.82f, 0.07f),
+                    new Vector3(-46f, 0f, 0f), plankDark, stall, false);
+            }
+
+            // ---------- Навес в бирюзово-кремовую полоску ----------
+            var roof = new GameObject("Awning").transform;
+            roof.SetParent(stall, false);
+            roof.localPosition = new Vector3(0f, 2.62f, 0.02f);
+            roof.localRotation = Quaternion.Euler(11f, 0f, 0f);
+            w.Prim("RoofDeck", new Vector3(0f, 0f, 0f), new Vector3(4.1f, 0.08f, 2.7f), plankDark, roof, false);
+            const int stripes = 11;
+            float stripeW = 4.08f / stripes;
+            for (int i = 0; i < stripes; i++)
+            {
+                float x = -2.04f + stripeW * (i + 0.5f);
+                Material mat = i % 2 == 0 ? awningTeal : awningCream;
+                w.Prim("AwningStripe" + i, new Vector3(x, 0.06f, 0f), new Vector3(stripeW, 0.025f, 2.72f), mat, roof, false);
+                w.Prim("AwningValance" + i, new Vector3(x, -0.12f + (i % 2 == 0 ? 0f : 0.03f), 1.37f),
+                    new Vector3(stripeW, 0.24f, 0.035f), mat, roof, false);
+                w.Prim("AwningValanceTip" + i, new Vector3(x, -0.27f, 1.37f), new Vector3(stripeW * 0.55f, 0.08f, 0.035f), mat, roof, false);
+            }
+            w.Prim("RoofRidge", new Vector3(0f, 0.12f, -1.3f), new Vector3(4.2f, 0.12f, 0.16f), plankDark, roof, false);
+
+            // ---------- Вывеска с вешалкой, пуговицами и стопкой ткани ----------
+            w.Prim("SignBoard", new Vector3(0f, 2.14f, 0.93f), new Vector3(2.5f, 0.5f, 0.07f), plankDark, stall, false);
+            w.Prim("SignPanel", new Vector3(0f, 2.14f, 0.97f), new Vector3(2.34f, 0.37f, 0.03f), cream, stall, false);
+            w.Prim("SignTrimT", new Vector3(0f, 2.4f, 0.965f), new Vector3(2.56f, 0.05f, 0.09f), M.Brass, stall, false);
+            w.Prim("SignTrimB", new Vector3(0f, 1.88f, 0.965f), new Vector3(2.56f, 0.05f, 0.09f), M.Brass, stall, false);
+            w.Prim("SignHangerHook", new Vector3(-0.78f, 2.27f, 0.99f), new Vector3(0.035f, 0.1f, 0.02f), plankDark, stall, false);
+            w.PrimEuler("SignHangerL", new Vector3(-0.86f, 2.16f, 0.99f), new Vector3(0.03f, 0.22f, 0.02f),
+                new Vector3(0f, 0f, -52f), plankDark, stall, false);
+            w.PrimEuler("SignHangerR", new Vector3(-0.7f, 2.16f, 0.99f), new Vector3(0.03f, 0.22f, 0.02f),
+                new Vector3(0f, 0f, 52f), plankDark, stall, false);
+            w.Prim("SignHangerBar", new Vector3(-0.78f, 2.09f, 0.99f), new Vector3(0.42f, 0.035f, 0.02f), plankDark, stall, false);
+            for (int i = 0; i < 3; i++)
+            {
+                Color btn = i == 1 ? new Color(0.7f, 0.26f, 0.3f) : new Color(0.2f, 0.45f, 0.48f);
+                w.Shape(PrimitiveType.Sphere, "SignButton" + i, new Vector3(-0.12f + i * 0.22f, 2.14f - (i % 2) * 0.05f, 0.99f),
+                    new Vector3(0.1f, 0.1f, 0.03f), M.Colored(btn), stall, false);
+            }
+            w.Prim("SignFoldA", new Vector3(0.66f, 2.1f, 0.99f), new Vector3(0.42f, 0.09f, 0.025f), fabric, stall, false);
+            w.Prim("SignFoldB", new Vector3(0.66f, 2.2f, 0.99f), new Vector3(0.36f, 0.09f, 0.025f), denim, stall, false);
+            w.Prim("SignFoldC", new Vector3(0.66f, 2.3f, 0.99f), new Vector3(0.4f, 0.08f, 0.025f), khaki, stall, false);
+
+            // ---------- Стойка с рубашками (внутри, справа от портного) ----------
+            var rack = new GameObject("ClothesRack").transform;
+            rack.SetParent(stall, false);
+            rack.localPosition = new Vector3(1.1f, 0f, -0.32f);
+            w.ShapeEuler(PrimitiveType.Cylinder, "RackBar", new Vector3(0f, 1.95f, 0f), new Vector3(0.06f, 0.6f, 0.06f),
+                new Vector3(0f, 0f, 90f), metal, rack, false);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                w.Shape(PrimitiveType.Cylinder, "RackLeg" + side, new Vector3(side * 0.6f, 1.12f, 0f),
+                    new Vector3(0.055f, 1.62f, 0.055f), metal, rack, false);
+                w.Shape(PrimitiveType.Cylinder, "RackFoot" + side, new Vector3(side * 0.6f, 0.04f, 0f),
+                    new Vector3(0.42f, 0.035f, 0.42f), metal, rack, false);
+            }
+            Material[] clothes =
+            {
+                fabric, denim, khaki, awningTeal,
+                M.Colored(new Color(0.82f, 0.78f, 0.68f)), M.Colored(new Color(0.32f, 0.3f, 0.36f))
+            };
+            for (int i = 0; i < 5; i++)
+            {
+                float x = -0.5f + i * 0.24f;
+                Material clothMat = clothes[i % clothes.Length];
+                w.PrimEuler("HangerL" + i, new Vector3(x - 0.11f, 1.8f, 0f), new Vector3(0.025f, 0.26f, 0.025f),
+                    new Vector3(0f, 0f, -40f), plankDark, rack, false);
+                w.PrimEuler("HangerR" + i, new Vector3(x + 0.11f, 1.8f, 0f), new Vector3(0.025f, 0.26f, 0.025f),
+                    new Vector3(0f, 0f, 40f), plankDark, rack, false);
+                w.Prim("HangerHook" + i, new Vector3(x, 1.94f, 0f), new Vector3(0.022f, 0.08f, 0.022f), metal, rack, false);
+                w.Prim("Shirt" + i, new Vector3(x, 1.5f, 0f), new Vector3(0.28f, 0.56f, 0.07f), clothMat, rack, false);
+                w.Prim("ShirtSleeveL" + i, new Vector3(x - 0.16f, 1.68f, 0f), new Vector3(0.08f, 0.26f, 0.07f), clothMat, rack, false);
+                w.Prim("ShirtSleeveR" + i, new Vector3(x + 0.16f, 1.68f, 0f), new Vector3(0.08f, 0.26f, 0.07f), clothMat, rack, false);
+                w.Prim("ShirtCollar" + i, new Vector3(x, 1.76f, 0.015f), new Vector3(0.13f, 0.055f, 0.08f), cream, rack, false);
+            }
+
+            // ---------- Товар на прилавке: стопки ткани, шкатулка, катушки, болванка с париком ----------
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -1.34f + i * 0.05f;
+                w.Prim("FoldedStack" + i, new Vector3(x, 1.13f + (i % 2) * 0.02f, 0.62f), new Vector3(0.44f, 0.06f, 0.34f),
+                    i % 2 == 0 ? denim : khaki, stall, false);
+            }
+            w.Prim("FoldedStackTop", new Vector3(-1.32f, 1.185f, 0.62f), new Vector3(0.36f, 0.05f, 0.3f), fabric, stall, false);
+            w.Prim("FoldedStackTop2", new Vector3(-1.32f, 1.23f, 0.62f), new Vector3(0.3f, 0.04f, 0.26f), awningTeal, stall, false);
+            w.Prim("SewingBox", new Vector3(-0.35f, 1.16f, 0.6f), new Vector3(0.36f, 0.14f, 0.26f), plankB, stall, false);
+            w.Prim("SewingBoxLid", new Vector3(-0.35f, 1.235f, 0.6f), new Vector3(0.37f, 0.02f, 0.27f), cream, stall, false);
+            for (int i = 0; i < 3; i++)
+                w.Shape(PrimitiveType.Cylinder, "ThreadSpool" + i, new Vector3(0.08f + i * 0.12f, 1.14f, 0.66f),
+                    new Vector3(0.07f, 0.04f, 0.07f), clothes[(i + 3) % clothes.Length], stall, false);
+            w.Shape(PrimitiveType.Sphere, "WigHead", new Vector3(0.95f, 1.24f, 0.64f), new Vector3(0.2f, 0.24f, 0.2f),
+                M.Colored(new Color(0.84f, 0.8f, 0.72f)), stall, false);
+            w.Shape(PrimitiveType.Sphere, "Wig", new Vector3(0.95f, 1.3f, 0.62f), new Vector3(0.23f, 0.2f, 0.23f),
+                M.Colored(new Color(0.34f, 0.2f, 0.1f)), stall, false);
+
+            // ---------- Манекен перед стойкой (левый угол) ----------
+            var mannequin = new GameObject("Mannequin").transform;
+            mannequin.SetParent(stall, false);
+            mannequin.localPosition = new Vector3(-2.3f, 0f, 0.45f);
+            mannequin.localRotation = Quaternion.Euler(0f, 32f, 0f);
+            Material porcelain = M.Colored(new Color(0.84f, 0.8f, 0.72f));
+            w.Shape(PrimitiveType.Cylinder, "MannequinStand", new Vector3(0f, 0.05f, 0f), new Vector3(0.7f, 0.03f, 0.7f), plankDark, mannequin, false);
+            w.Shape(PrimitiveType.Cylinder, "MannequinPole", new Vector3(0f, 0.55f, 0f), new Vector3(0.08f, 0.55f, 0.08f), metal, mannequin, false);
+            w.Shape(PrimitiveType.Cylinder, "MannequinCoat", new Vector3(0f, 1.22f, 0f), new Vector3(0.56f, 0.42f, 0.38f), fabric, mannequin, false);
+            w.Shape(PrimitiveType.Cylinder, "MannequinShoulders", new Vector3(0f, 1.64f, 0f), new Vector3(0.52f, 0.08f, 0.34f), porcelain, mannequin, false);
+            w.Prim("MannequinCoatBelt", new Vector3(0f, 1.2f, 0f), new Vector3(0.58f, 0.05f, 0.4f), plankDark, mannequin, false);
+            w.Prim("MannequinLapelL", new Vector3(-0.07f, 1.55f, 0.195f), new Vector3(0.08f, 0.2f, 0.02f), awningTeal, mannequin, false);
+            w.Prim("MannequinLapelR", new Vector3(0.07f, 1.55f, 0.195f), new Vector3(0.08f, 0.2f, 0.02f), awningTeal, mannequin, false);
+            w.PrimEuler("MannequinSleeveL", new Vector3(-0.32f, 1.38f, 0f), new Vector3(0.12f, 0.52f, 0.14f), new Vector3(0f, 0f, -7f), fabric, mannequin, false);
+            w.PrimEuler("MannequinSleeveR", new Vector3(0.32f, 1.38f, 0f), new Vector3(0.12f, 0.52f, 0.14f), new Vector3(0f, 0f, 7f), fabric, mannequin, false);
+            w.Shape(PrimitiveType.Sphere, "MannequinHead", new Vector3(0f, 1.86f, 0f), new Vector3(0.24f, 0.28f, 0.24f), porcelain, mannequin, false);
+            w.Shape(PrimitiveType.Cylinder, "MannequinHatBrim", new Vector3(0f, 1.99f, 0f), new Vector3(0.46f, 0.018f, 0.46f), plankDark, mannequin, false);
+            w.Shape(PrimitiveType.Cylinder, "MannequinHatCrown", new Vector3(0f, 2.09f, 0f), new Vector3(0.26f, 0.1f, 0.26f), plankDark, mannequin, false);
+            w.Shape(PrimitiveType.Cylinder, "MannequinHatBand", new Vector3(0f, 2.02f, 0f), new Vector3(0.272f, 0.03f, 0.272f), awningTeal, mannequin, false);
+
+            // ---------- Лампа ----------
+            var lampGo = new GameObject("ClothingStallLight").transform;
+            lampGo.SetParent(stall, false);
+            lampGo.localPosition = new Vector3(1.0f, 1.85f, 0.6f);
+            var lamp = lampGo.gameObject.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.color = new Color(1f, 0.84f, 0.62f);
+            lamp.intensity = 2.0f;
+            lamp.range = 9.5f;
+            lamp.shadows = LightShadows.None;
+
+            // ---------- Портной за прилавком ----------
+            CampNpc.Create(w, stall, new Vector3(0.06f, 0.02f, -0.38f), 0f);
+
+            // Точка взаимодействия E — перед прилавком.
+            var stationGo = new GameObject("ClothingStation");
+            stationGo.transform.SetParent(stall, false);
+            stationGo.transform.localPosition = new Vector3(0f, 0f, 1.18f);
+            stationGo.AddComponent<ClothingStation>();
         }
 
         private static void WorkbenchProps(WorldGenerator w, Transform parent, Vector3 localPos, float yaw)

@@ -86,6 +86,9 @@ namespace Lazarus
             hp.regenRate = 6f;
             fps.health = hp;
 
+            // Видимая модель героя (одежда из гардероба). В первом лице голова скрыта.
+            PlayerRig.CreateForPlayer(fps, Game.World);
+
             return fps;
         }
 
@@ -267,7 +270,7 @@ namespace Lazarus
             var mouse = Mouse.current;
             if (keyboard == null || mouse == null || controller == null) return;
             if (!controlEnabled) return;
-            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || RvController.PlayerSeated) return;
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || ClothingUI.IsOpen || RvController.PlayerSeated) return;
 
             if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
             {

@@ -159,6 +159,30 @@ namespace Lazarus
         }
     }
 
+    /// <summary>Ателье-гардероб в лагере: примерка и покупка одежды, просмотр достижений.</summary>
+    public class ClothingStation : MonoBehaviour, IInteractable
+    {
+        public string Prompt => "Гардероб: примерить одежду";
+        public Vector3 InteractPosition => transform.position + Vector3.up * 1.1f;
+        public float InteractRange => 2.2f;
+
+        private void OnEnable()
+        {
+            InteractableRegistry.Register(this);
+        }
+
+        private void OnDisable()
+        {
+            InteractableRegistry.Unregister(this);
+        }
+
+        public void Interact()
+        {
+            if (Game.Clothing != null) Game.Clothing.Open();
+            else Game.Message("Гардероб пока закрыт.");
+        }
+    }
+
     /// <summary>Совместимость со старым именем: точка взаимодействия торговца в лагере.</summary>
     public class WorkbenchStation : MonoBehaviour, IInteractable
     {

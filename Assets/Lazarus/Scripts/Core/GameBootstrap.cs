@@ -21,6 +21,7 @@ namespace Lazarus
         public static RouletteUI Roulette;
         public static RvController Rv;
         public static RvUpgradeUI RvUi;
+        public static ClothingUI Clothing;
         public static System.Random Rng;
         public static int Kills;
         public static int Score;
@@ -36,6 +37,7 @@ namespace Lazarus
         {
             if (amount <= 0) return;
             Coins += amount;
+            GameStats.CoinsEarned += amount;
             if (Hud != null) Hud.FlashCoinGain(amount);
         }
 
@@ -61,6 +63,8 @@ namespace Lazarus
             Game.Scrap = 25; // стартовый набор на первый апгрейд у торговца
             Game.Coins = 0;
             WeaponSkins.ResetOwned(); // скины не выпадают случайно: только покупка у торговца в лагере
+            GameStats.Reset();        // статистика и достижения — заново на каждый запуск
+            PlayerAppearance.Reset(); // одежда: надетые по умолчанию вещи, покупки сбрасываются
             Game.Materials = new MaterialLibrary();
 
             Game.Environment = gameObject.AddComponent<EnvironmentCycle>();
@@ -92,6 +96,8 @@ namespace Lazarus
             Game.Workbench = gameObject.AddComponent<WorkbenchUI>();
             Game.Roulette = gameObject.AddComponent<RouletteUI>();
             Game.RvUi = gameObject.AddComponent<RvUpgradeUI>();
+            Game.Clothing = gameObject.AddComponent<ClothingUI>();
+            GameStats.Attach(gameObject);
 
             Game.Player = FirstPersonController.Create(Game.World.SpawnPoint, worldSize * 0.5f - 20f, WorldLayout.SpawnYaw);
             Game.Weapons = Game.Player.GetComponent<WeaponController>();
@@ -104,7 +110,7 @@ namespace Lazarus
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-            Game.Message("LAZARUS: лагерь — безопасная зона. У дороги ждёт дом на колёсах, а в ангаре через дорогу механик ставит на него обвес. В лагере — торговец и кейс-рулетка.");
+            Game.Message("LAZARUS: лагерь — безопасная зона. У дороги ждёт дом на колёсах, а в ангаре через дорогу механик ставит на него обвес. В лагере — торговец, гардероб-ателье и кейс-рулетка. Одежду открывают монеты и достижения.");
             Debug.Log("[Lazarus] Запущен: мир " + worldSize + "м, бесконечные раунды, лагерь-убежище, кейс-рулетка, лавка торговца, дом на колёсах и ангар готовы.");
         }
 
@@ -112,8 +118,9 @@ namespace Lazarus
         {
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame &&
-                !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !RvUpgradeUI.IsOpen &&
-                WorkbenchUI.ClosedFrame != Time.frameCount && RvUpgradeUI.ClosedFrame != Time.frameCount)
+                !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !RvUpgradeUI.IsOpen && !ClothingUI.IsOpen &&
+                WorkbenchUI.ClosedFrame != Time.frameCount && RvUpgradeUI.ClosedFrame != Time.frameCount &&
+                ClothingUI.ClosedFrame != Time.frameCount)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;

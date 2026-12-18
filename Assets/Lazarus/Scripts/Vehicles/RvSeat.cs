@@ -35,8 +35,9 @@ namespace Lazarus
             }
         }
 
-        public Vector3 InteractPosition => transform.position + Vector3.up * 0.55f;
-        public float InteractRange => 1.5f;
+        /// <summary>Точка взаимодействия — подушка/спинка сиденья, а не основание подиума.</summary>
+        public Vector3 InteractPosition => transform.position + Vector3.up * 1.28f - transform.forward * 0.06f;
+        public float InteractRange => 2.0f;
 
         private void OnEnable()
         {

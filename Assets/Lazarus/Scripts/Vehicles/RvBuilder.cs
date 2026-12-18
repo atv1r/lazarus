@@ -100,14 +100,75 @@ namespace Lazarus
             // ================================================================
             float centerZ = (RearExt + FrontExt) * 0.5f;
             float lengthZ = FrontExt - RearExt;
-            Box(w, body, "FloorSlab", new Vector3(0f, FloorY - 0.09f, centerZ), new Vector3(ExtW * 2f, 0.18f, lengthZ), floorMat, true);
-            Box(w, body, "FloorInner", new Vector3(0f, FloorY + 0.006f, centerZ), new Vector3(HalfW * 2f - 0.04f, 0.012f, lengthZ - 0.16f), floorMat, false);
-            // Деревянный настил из чередующихся досок в жилом отсеке (в кабине остаётся коврик).
-            for (int i = 0; i < 8; i++)
+            // Пол с вырезами под четыре колёсные арки: колесо (x 1.38..1.78) не должно проходить сквозь пол.
+            float wellInX = 1.30f;          // внутренняя грань колёсной ниши
+            float wellHalfZ = 0.63f;        // половина длины ниши вдоль Z
+            float slabY = FloorY - 0.09f;
+            float innerY = FloorY + 0.006f;
+            float[] segZ0 = { RearExt, RearAxleZ + wellHalfZ, FrontAxleZ + wellHalfZ };
+            float[] segZ1 = { RearAxleZ - wellHalfZ, FrontAxleZ - wellHalfZ, FrontExt };
+            Box(w, body, "FloorSlab", new Vector3(0f, slabY, centerZ), new Vector3(wellInX * 2f, 0.18f, lengthZ), floorMat, true);
+            for (int s = -1; s <= 1; s += 2)
             {
-                float px = -HalfW + 0.2f + i * 0.4f;
+                float cx = s * (wellInX + ExtW) * 0.5f;
+                float cw = ExtW - wellInX;
+                for (int i = 0; i < 3; i++)
+                {
+                    float len = segZ1[i] - segZ0[i];
+                    if (len < 0.02f) continue;
+                    Box(w, body, "FloorSlab", new Vector3(cx, slabY, (segZ0[i] + segZ1[i]) * 0.5f),
+                        new Vector3(cw, 0.18f, len), floorMat, true);
+                }
+            }
+            float innerZ0 = RearExt + 0.08f, innerZ1 = FrontExt - 0.08f;
+            Box(w, body, "FloorInner", new Vector3(0f, innerY, (innerZ0 + innerZ1) * 0.5f),
+                new Vector3(wellInX * 2f, 0.012f, innerZ1 - innerZ0), floorMat, false);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float cx = s * (wellInX + (HalfW - 0.02f)) * 0.5f;
+                float cw = (HalfW - 0.02f) - wellInX;
+                for (int i = 0; i < 3; i++)
+                {
+                    float z0 = Mathf.Max(segZ0[i], innerZ0);
+                    float z1 = Mathf.Min(segZ1[i], innerZ1);
+                    if (z1 - z0 < 0.02f) continue;
+                    Box(w, body, "FloorInner", new Vector3(cx, innerY, (z0 + z1) * 0.5f),
+                        new Vector3(cw, 0.012f, z1 - z0), floorMat, false);
+                }
+            }
+            // Деревянный настил из чередующихся досок в жилом отсеке (в кабине остаётся коврик).
+            for (int i = 0; i < 6; i++)
+            {
+                float px = -1.0f + i * 0.4f;
                 Box(w, body, "FloorPlank", new Vector3(px, FloorY + 0.014f, -1.44f),
                     new Vector3(0.386f, 0.012f, 7.06f), i % 2 == 0 ? floorPlankA : floorPlankB, false);
+            }
+            // Колёсные ниши: полукруглые кожухи вокруг колёс (видны из салона как округлые арки)
+            // и невидимые коллайдеры, чтобы игрок не проваливался в вырез пола.
+            for (int s = -1; s <= 1; s += 2)
+            {
+                for (int a = 0; a < 2; a++)
+                {
+                    float az = a == 0 ? FrontAxleZ : RearAxleZ;
+                    float archR = WheelRadius + 0.08f;
+                    Cyl(w, body, "WheelWellArch", new Vector3(s * (wellInX + 0.0375f), WheelRadius, az),
+                        new Vector3(archR * 2f, 0.0375f, archR * 2f), floorDark, false, new Vector3(0f, 0f, 90f));
+                    // Тёмный кант по верхней дуге внутри салона.
+                    for (int k = -4; k <= 4; k++)
+                    {
+                        float deg = k * 20f;
+                        float rad = deg * Mathf.Deg2Rad;
+                        BoxRot(w, body, "WheelWellTrim",
+                            new Vector3(s * (wellInX - 0.004f), WheelRadius + Mathf.Cos(rad) * (archR + 0.012f),
+                                az + Mathf.Sin(rad) * (archR + 0.012f)),
+                            new Vector3(0.02f, 0.06f, 0.145f), new Vector3(deg, 0f, 0f), frame, false);
+                    }
+                    var wellBlock = new GameObject("WheelWellBlock");
+                    wellBlock.transform.SetParent(body, false);
+                    wellBlock.transform.localPosition = new Vector3(s * (wellInX + ExtW) * 0.5f, 0.855f, az);
+                    var wellBox = wellBlock.AddComponent<BoxCollider>();
+                    wellBox.size = new Vector3(ExtW - wellInX, 0.61f, wellHalfZ * 2f);
+                }
             }
             Box(w, body, "Chassis", new Vector3(0f, 0.47f, centerZ), new Vector3(2.7f, 0.26f, 9.55f), metal, true);
             Box(w, body, "ChassisRailL", new Vector3(-1.16f, 0.58f, centerZ), new Vector3(0.16f, 0.2f, 9.8f), metal, false);
@@ -232,8 +293,8 @@ namespace Lazarus
             for (int i = 0; i < 4; i++)
             {
                 float hx = 0.68f + i * 0.2f;
-                Cyl(w, body, "CoatHook", new Vector3(hx, 2.07f, partZ - 0.115f), new Vector3(0.035f, 0.06f, 0.035f), M.Brass, false);
-                Box(w, body, "CoatHookTip", new Vector3(hx, 2.02f, partZ - 0.15f), new Vector3(0.03f, 0.03f, 0.09f), M.Brass, false);
+                Cyl(w, body, "CoatHook", new Vector3(hx, 2.07f, partZ - 0.10f), new Vector3(0.035f, 0.06f, 0.035f), M.Brass, false);
+                Box(w, body, "CoatHookTip", new Vector3(hx, 2.02f, partZ - 0.135f), new Vector3(0.03f, 0.03f, 0.09f), M.Brass, false);
             }
             // Настенный термометр/щиток у двери.
             Box(w, body, "WallSwitch", new Vector3(0.9f, 2.6f, partZ - 0.075f), new Vector3(0.14f, 0.18f, 0.03f), white, false);
@@ -286,12 +347,15 @@ namespace Lazarus
             Cyl(w, body, "ToiletPaper", new Vector3(0.29f, 1.32f, -4.25f), new Vector3(0.13f, 0.07f, 0.13f), white, false,
                 new Vector3(0f, 0f, 90f));
             // Кафель на стенах санузла, плитка на полу, коврик, полотенце и полочка с флаконами.
-            Box(w, body, "ToiletTileFloor", new Vector3(0.96f, FloorY + 0.024f, -4.31f), new Vector3(1.36f, 0.012f, 1.42f), tileDark, false);
-            Box(w, body, "ToiletMat", new Vector3(0.87f, FloorY + 0.036f, -4.02f), new Vector3(0.6f, 0.014f, 0.42f), towelBlue, false);
+            Box(w, body, "ToiletTileFloor", new Vector3(0.78f, FloorY + 0.024f, -4.31f), new Vector3(1.0f, 0.012f, 1.42f), tileDark, false);
+            Box(w, body, "ToiletMat", new Vector3(0.72f, FloorY + 0.036f, -4.02f), new Vector3(0.6f, 0.014f, 0.42f), towelBlue, false);
             Box(w, body, "ToiletTileBack", new Vector3(0.96f, 2.05f, -5.03f), new Vector3(1.36f, 1.7f, 0.02f), tile, false);
             Box(w, body, "ToiletTileRight", new Vector3(1.632f, 2.05f, -4.31f), new Vector3(0.02f, 1.7f, 1.4f), tile, false);
             Box(w, body, "ToiletTileLeft", new Vector3(0.268f, 2.05f, -4.31f), new Vector3(0.02f, 1.7f, 1.4f), tile, false);
-            Box(w, body, "ToiletTileTrim", new Vector3(0.96f, 1.2f, -4.31f), new Vector3(1.36f, 0.03f, 1.4f), frame, false);
+            // Бортик кафеля — вертикальные планки по нижнему краю плитки на стенах (а не плита в воздухе).
+            Box(w, body, "ToiletTileTrimBack", new Vector3(0.96f, 1.215f, -5.015f), new Vector3(1.36f, 0.05f, 0.03f), frame, false);
+            Box(w, body, "ToiletTileTrimRight", new Vector3(1.618f, 1.215f, -4.31f), new Vector3(0.03f, 0.05f, 1.4f), frame, false);
+            Box(w, body, "ToiletTileTrimLeft", new Vector3(0.282f, 1.215f, -4.31f), new Vector3(0.03f, 0.05f, 1.4f), frame, false);
             // Полотенце на кольце у раковины.
             Cyl(w, body, "TowelRing", new Vector3(0.29f, 2.32f, -4.6f), new Vector3(0.04f, 0.04f, 0.04f), chrome, false, new Vector3(0f, 0f, 90f));
             Box(w, body, "Towel", new Vector3(0.33f, 2.02f, -4.6f), new Vector3(0.07f, 0.56f, 0.3f), towelBlue, false);
@@ -303,8 +367,8 @@ namespace Lazarus
                 Cyl(w, body, "ToiletBottle", new Vector3(0.6f + i * 0.16f, 2.24f, -4.94f), new Vector3(0.075f, 0.09f, 0.075f), bottleMat, false);
                 Cyl(w, body, "ToiletBottleCap", new Vector3(0.6f + i * 0.16f, 2.34f, -4.94f), new Vector3(0.035f, 0.03f, 0.035f), frame, false);
             }
-            Box(w, body, "ToiletVent", new Vector3(0.96f, 3.62f, -4.31f), new Vector3(0.34f, 0.12f, 0.34f), white, false);
-            AddRoomLight(w, body, "ToiletLight", new Vector3(0.92f, 3.72f, -4.2f), new Color(1f, 0.88f, 0.68f), 0.9f, 4.2f);
+            Box(w, body, "ToiletVent", new Vector3(0.96f, 3.90f, -4.31f), new Vector3(0.34f, 0.12f, 0.34f), white, false);
+            AddRoomLight(w, body, "ToiletLight", new Vector3(0.92f, 3.80f, -4.2f), new Color(1f, 0.88f, 0.68f), 0.9f, 4.2f);
 
             // ================================================================
             //  Лестница на крышу (левая сторона, подъём от кабины к корме)
@@ -354,8 +418,9 @@ namespace Lazarus
             AddRoofRail(w, body, new Vector3(hatchX1 + 0.07f, roofH, hatchZ0), new Vector3(hatchX1 + 0.07f, roofH, hatchZ1), roofMat, 3);
             AddRoofRail(w, body, new Vector3(hatchX0, roofH, hatchZ1 + 0.02f), new Vector3(hatchX1 + 0.07f, roofH, hatchZ1 + 0.02f), roofMat, 2);
             // Кондиционер и вентиляция на крыше.
-            Box(w, body, "RoofAC", new Vector3(0.45f, roofH + 0.785f, 2.75f), new Vector3(0.8f, 0.28f, 1.05f), white, true);
-            Box(w, body, "RoofACGrille", new Vector3(0.45f, roofH + 0.93f, 2.75f), new Vector3(0.62f, 0.02f, 0.8f), metal, false);
+            // Кондиционер стоит на крыше надстройки (её верх — roofH + 0.60).
+            Box(w, body, "RoofAC", new Vector3(0.45f, roofH + 0.74f, 2.75f), new Vector3(0.8f, 0.28f, 1.05f), white, true);
+            Box(w, body, "RoofACGrille", new Vector3(0.45f, roofH + 0.89f, 2.75f), new Vector3(0.62f, 0.02f, 0.8f), metal, false);
             Box(w, body, "RoofVent", new Vector3(0.95f, roofH + 0.08f, -1.35f), new Vector3(0.55f, 0.16f, 0.55f), roofMat, true);
             // Высокая надстройка над кабиной (alpine shell) и багажник с боксом и баком на крыше.
             BuildAlpineShell(w, body, roofH, paint, glass, frame, blackTrim, chrome);
@@ -479,7 +544,7 @@ namespace Lazarus
             BoxRot(w, body, "FaucetSpout", new Vector3(HalfW - 0.14f, FloorY + 1.33f, sinkZ), new Vector3(0.2f, 0.045f, 0.045f),
                 new Vector3(0f, 0f, 0f), chrome, false);
             Cyl(w, body, "FaucetTip", new Vector3(HalfW - 0.235f, FloorY + 1.30f, sinkZ), new Vector3(0.04f, 0.05f, 0.04f), chrome, false);
-            Box(w, body, "Sponge", new Vector3(kitCX + 0.08f, FloorY + 1.02f, sinkZ + 0.28f), new Vector3(0.1f, 0.04f, 0.07f), lampAmber, false);
+            Box(w, body, "Sponge", new Vector3(kitCX + 0.08f, FloorY + 0.995f, sinkZ + 0.28f), new Vector3(0.1f, 0.04f, 0.07f), lampAmber, false);
             // Плита у задней стенки кухни.
             float stoveZ = -1.97f;
             Box(w, body, "StoveTop", new Vector3(kitCX - 0.02f, FloorY + 0.978f, stoveZ), new Vector3(0.52f, 0.03f, 0.54f), frame, false);
@@ -494,16 +559,16 @@ namespace Lazarus
             Box(w, body, "OvenGlass", new Vector3(kitX0 - 0.03f, FloorY + 0.4f, stoveZ), new Vector3(0.012f, 0.3f, 0.36f), screenDark, false);
             Box(w, body, "OvenTowel", new Vector3(kitX0 - 0.065f, FloorY + 0.45f, stoveZ + 0.06f), new Vector3(0.025f, 0.36f, 0.18f), towel, false);
             // Чайник и кастрюля на плите.
-            Cyl(w, body, "Kettle", new Vector3(kitCX - 0.02f, FloorY + 1.1f, stoveZ + 0.13f), new Vector3(0.2f, 0.115f, 0.2f), chrome, false);
+            Cyl(w, body, "Kettle", new Vector3(kitCX - 0.02f, FloorY + 1.105f, stoveZ + 0.13f), new Vector3(0.2f, 0.115f, 0.2f), chrome, false);
             Cyl(w, body, "KettleLid", new Vector3(kitCX - 0.02f, FloorY + 1.245f, stoveZ + 0.13f), new Vector3(0.12f, 0.025f, 0.12f), frame, false);
-            BoxRot(w, body, "KettleHandle", new Vector3(kitCX - 0.02f, FloorY + 1.29f, stoveZ + 0.13f), new Vector3(0.03f, 0.03f, 0.18f),
+            BoxRot(w, body, "KettleHandle", new Vector3(kitCX - 0.02f, FloorY + 1.285f, stoveZ + 0.13f), new Vector3(0.03f, 0.03f, 0.18f),
                 new Vector3(0f, 0f, 90f), frame, false);
-            Cyl(w, body, "Pot", new Vector3(kitCX - 0.02f, FloorY + 1.06f, stoveZ - 0.13f), new Vector3(0.24f, 0.085f, 0.24f), metal, false);
-            Cyl(w, body, "PotLid", new Vector3(kitCX - 0.02f, FloorY + 1.155f, stoveZ - 0.13f), new Vector3(0.25f, 0.015f, 0.25f), chrome, false);
-            Cyl(w, body, "PotKnob", new Vector3(kitCX - 0.02f, FloorY + 1.19f, stoveZ - 0.13f), new Vector3(0.06f, 0.02f, 0.06f), frame, false);
+            Cyl(w, body, "Pot", new Vector3(kitCX - 0.02f, FloorY + 1.078f, stoveZ - 0.13f), new Vector3(0.24f, 0.085f, 0.24f), metal, false);
+            Cyl(w, body, "PotLid", new Vector3(kitCX - 0.02f, FloorY + 1.173f, stoveZ - 0.13f), new Vector3(0.25f, 0.015f, 0.25f), chrome, false);
+            Cyl(w, body, "PotKnob", new Vector3(kitCX - 0.02f, FloorY + 1.208f, stoveZ - 0.13f), new Vector3(0.06f, 0.02f, 0.06f), frame, false);
             // Разделочная доска, сушилка с тарелками, чашки и полка со специями у окна.
-            Box(w, body, "CuttingBoard", new Vector3(kitCX + 0.02f, FloorY + 0.99f, 0.04f), new Vector3(0.34f, 0.025f, 0.36f), wood, false);
-            Cyl(w, body, "BreadLoaf", new Vector3(kitCX + 0.02f, FloorY + 1.05f, 0.06f), new Vector3(0.15f, 0.05f, 0.24f), stripe, false);
+            Box(w, body, "CuttingBoard", new Vector3(kitCX + 0.02f, FloorY + 0.983f, 0.04f), new Vector3(0.34f, 0.025f, 0.36f), wood, false);
+            Cyl(w, body, "BreadLoaf", new Vector3(kitCX + 0.02f, FloorY + 1.043f, 0.06f), new Vector3(0.15f, 0.05f, 0.24f), stripe, false);
             Box(w, body, "DishRack", new Vector3(kitCX + 0.04f, FloorY + 0.975f, -0.5f), new Vector3(0.32f, 0.035f, 0.32f), metal, false);
             for (int i = 0; i < 3; i++)
                 Cyl(w, body, "Plate", new Vector3(kitCX + 0.04f, FloorY + 1.1f, -0.58f + i * 0.07f), new Vector3(0.22f, 0.012f, 0.22f), white, false,
@@ -527,8 +592,9 @@ namespace Lazarus
                 Box(w, body, "UpperHandle", new Vector3(HalfW - 0.345f, upperY - 0.16f, z), new Vector3(0.03f, 0.1f, 0.035f), chrome, false);
             }
             Box(w, body, "UpperCornice", new Vector3(HalfW - 0.14f, upperY + 0.3f, kitCZ), new Vector3(0.36f, 0.055f, kitLen + 0.04f), darkWood, false);
-            Box(w, body, "RangeHood", new Vector3(HalfW - 0.2f, 2.5f, stoveZ - 0.07f), new Vector3(0.36f, 0.16f, 0.4f), counter, false);
-            Box(w, body, "RangeHoodDuct", new Vector3(HalfW - 0.12f, 2.85f, stoveZ - 0.07f), new Vector3(0.16f, 0.56f, 0.24f), counter, false);
+            Box(w, body, "RangeHood", new Vector3(HalfW - 0.18f, 2.5f, stoveZ - 0.07f), new Vector3(0.36f, 0.16f, 0.4f), counter, false);
+            // Короб вытяжки доведён до нижней кромки верхнего шкафчика (3.27) и примыкает к стене.
+            Box(w, body, "RangeHoodDuct", new Vector3(HalfW - 0.08f, 2.92f, stoveZ - 0.07f), new Vector3(0.16f, 0.70f, 0.24f), counter, false);
             Box(w, body, "UnderCabinetGlow", new Vector3(HalfW - 0.18f, upperY - 0.3f, kitCZ), new Vector3(0.06f, 0.03f, kitLen - 0.24f), lampWarm, false);
 
             // Холодильник в переднем правом углу.
@@ -545,15 +611,15 @@ namespace Lazarus
             // ================================================================
             //  Диванчики, столик, кровать, ковёр
             // ================================================================
-            // Диванчик у левого борта перед кроватью (не заходит на лестницу).
-            Box(w, body, "SofaBase", new Vector3(-1.31f, FloorY + 0.22f, -2.36f), new Vector3(0.62f, 0.44f, 0.72f), frame, true);
-            Box(w, body, "SofaSeat", new Vector3(-1.27f, FloorY + 0.5f, -2.36f), new Vector3(0.58f, 0.14f, 0.68f), cushion, false);
-            Box(w, body, "SofaBack", new Vector3(-1.59f, FloorY + 0.78f, -2.36f), new Vector3(0.12f, 0.66f, 0.72f), cushionDark, false);
-            Box(w, body, "SofaArmA", new Vector3(-1.29f, FloorY + 0.6f, -2.06f), new Vector3(0.62f, 0.36f, 0.12f), frame, false);
-            Box(w, body, "SofaArmB", new Vector3(-1.29f, FloorY + 0.6f, -2.66f), new Vector3(0.62f, 0.36f, 0.12f), frame, false);
-            Box(w, body, "SofaPillow", new Vector3(-1.39f, FloorY + 0.76f, -2.25f), new Vector3(0.12f, 0.34f, 0.34f), blanket, false);
-            Box(w, body, "SofaPillow2", new Vector3(-1.4f, FloorY + 0.73f, -2.5f), new Vector3(0.12f, 0.3f, 0.3f), cushionBeige, false);
-            Box(w, body, "SofaThrow", new Vector3(-1.26f, FloorY + 0.585f, -2.44f), new Vector3(0.5f, 0.035f, 0.42f), towelBlue, false);
+            // Диванчик у левого борта перед кроватью (не заходит на лестницу и на кожух задней арки).
+            Box(w, body, "SofaBase", new Vector3(-1.31f, FloorY + 0.22f, -2.26f), new Vector3(0.62f, 0.44f, 0.72f), frame, true);
+            Box(w, body, "SofaSeat", new Vector3(-1.27f, FloorY + 0.5f, -2.26f), new Vector3(0.58f, 0.14f, 0.68f), cushion, false);
+            Box(w, body, "SofaBack", new Vector3(-1.59f, FloorY + 0.78f, -2.26f), new Vector3(0.12f, 0.66f, 0.72f), cushionDark, false);
+            Box(w, body, "SofaArmA", new Vector3(-1.29f, FloorY + 0.6f, -1.96f), new Vector3(0.62f, 0.36f, 0.12f), frame, false);
+            Box(w, body, "SofaArmB", new Vector3(-1.29f, FloorY + 0.6f, -2.56f), new Vector3(0.62f, 0.36f, 0.12f), frame, false);
+            Box(w, body, "SofaPillow", new Vector3(-1.39f, FloorY + 0.76f, -2.15f), new Vector3(0.12f, 0.34f, 0.34f), blanket, false);
+            Box(w, body, "SofaPillow2", new Vector3(-1.4f, FloorY + 0.73f, -2.4f), new Vector3(0.12f, 0.3f, 0.3f), cushionBeige, false);
+            Box(w, body, "SofaThrow", new Vector3(-1.26f, FloorY + 0.585f, -2.34f), new Vector3(0.5f, 0.035f, 0.42f), towelBlue, false);
             // Маленький столик перед диванчиком: чашка, книга и растения.
             Box(w, body, "CoffeeTableTop", new Vector3(-0.69f, FloorY + 0.46f, -2.31f), new Vector3(0.34f, 0.05f, 0.62f), wood, true);
             Box(w, body, "CoffeeTableLeg", new Vector3(-0.69f, FloorY + 0.23f, -2.31f), new Vector3(0.1f, 0.46f, 0.1f), frame, false);
@@ -565,15 +631,15 @@ namespace Lazarus
             w.Shape(PrimitiveType.Sphere, "TablePlantLeaves", new Vector3(-0.62f, FloorY + 0.64f, -2.14f), new Vector3(0.18f, 0.15f, 0.18f),
                 plantGreen, body, false);
             // Шторки на окнах жилой зоны и кухни.
-            AddCurtainsX(w, body, -HalfW + 0.07f, 3.12f, -3.25f, 1.7f, 1.2f, towel, darkWood);
-            AddCurtainsX(w, body, HalfW - 0.07f, 3.12f, -1.15f, 1.7f, 1.2f, towel, darkWood);
-            AddCurtainsX(w, body, -HalfW + 0.07f, 3.26f, 3.55f, 1.9f, 1.25f, towel, darkWood);
-            AddCurtainsX(w, body, HalfW - 0.07f, 3.26f, 3.55f, 1.9f, 1.25f, towel, darkWood);
+            AddCurtainsX(w, body, -HalfW + 0.037f, 3.12f, -3.25f, 1.7f, 1.2f, towel, darkWood);
+            AddCurtainsX(w, body, HalfW - 0.037f, 3.12f, -1.15f, 1.7f, 1.2f, towel, darkWood);
+            AddCurtainsX(w, body, -HalfW + 0.037f, 3.26f, 3.55f, 1.9f, 1.25f, towel, darkWood);
+            AddCurtainsX(w, body, HalfW - 0.037f, 3.26f, 3.55f, 1.9f, 1.25f, towel, darkWood);
             Box(w, body, "RearCurtainRod", new Vector3(-0.65f, 3.12f, rearZ + 0.11f), new Vector3(1.12f, 0.035f, 0.035f), darkWood, false);
             Box(w, body, "RearCurtainL", new Vector3(-1.13f, 2.56f, rearZ + 0.11f), new Vector3(0.22f, 1.15f, 0.05f), towel, false);
             Box(w, body, "RearCurtainR", new Vector3(-0.17f, 2.56f, rearZ + 0.11f), new Vector3(0.22f, 1.15f, 0.05f), towel, false);
             // Книжная полка над диванчиком.
-            Box(w, body, "WallShelf", new Vector3(-HalfW + 0.1f, 3.62f, -2.2f), new Vector3(0.18f, 0.04f, 0.9f), darkWood, false);
+            Box(w, body, "WallShelf", new Vector3(-HalfW + 0.09f, 3.62f, -2.2f), new Vector3(0.18f, 0.04f, 0.9f), darkWood, false);
             for (int i = 0; i < 5; i++)
                 BoxRot(w, body, "ShelfBook", new Vector3(-HalfW + 0.1f, 3.77f, -2.55f + i * 0.17f), new Vector3(0.14f, 0.26f, 0.05f),
                     new Vector3(0f, 0f, i == 4 ? 12f : 0f), i % 3 == 0 ? bookRed : (i % 3 == 1 ? bookBlue : plantGreen), false);
@@ -582,23 +648,24 @@ namespace Lazarus
             Box(w, body, "Rug", new Vector3(0.35f, FloorY + 0.018f, -0.85f), new Vector3(0.9f, 0.018f, 1.7f), M.Rug, false);
             Box(w, body, "RugStripe", new Vector3(0.35f, FloorY + 0.03f, -0.85f), new Vector3(0.3f, 0.014f, 1.5f), innerAccent, false);
 
-            // Кровать у левого борта в корме (шире под расширенный корпус).
-            Box(w, body, "BedBase", new Vector3(-0.86f, FloorY + 0.18f, -3.9f), new Vector3(1.54f, 0.36f, 2.2f), darkWood, true);
-            Box(w, body, "BedMattress", new Vector3(-0.86f, FloorY + 0.46f, -3.9f), new Vector3(1.48f, 0.2f, 2.12f), white, true);
-            Box(w, body, "BedBlanket", new Vector3(-0.83f, FloorY + 0.57f, -4.15f), new Vector3(1.46f, 0.06f, 1.45f), blanket, false);
-            Box(w, body, "BedPillow", new Vector3(-0.86f, FloorY + 0.63f, -3.02f), new Vector3(0.86f, 0.14f, 0.36f), white, false);
-            Box(w, body, "BedPillow2", new Vector3(-0.5f, FloorY + 0.65f, -3.06f), new Vector3(0.52f, 0.12f, 0.32f), towelBlue, false);
-            Box(w, body, "BedBlanketFold", new Vector3(-0.83f, FloorY + 0.615f, -3.5f), new Vector3(1.44f, 0.05f, 0.36f), white, false);
-            Box(w, body, "BedHeadboard", new Vector3(-0.86f, FloorY + 0.62f, -2.78f), new Vector3(1.54f, 0.7f, 0.07f), darkWood, false);
+            // Кровать у левого борта в корме; слева подрезана под кожух задней арки (x >= -1.29).
+            float bedX = -0.69f, bedW = 1.20f;
+            Box(w, body, "BedBase", new Vector3(bedX, FloorY + 0.18f, -3.9f), new Vector3(bedW, 0.36f, 2.2f), darkWood, true);
+            Box(w, body, "BedMattress", new Vector3(bedX, FloorY + 0.46f, -3.9f), new Vector3(bedW - 0.06f, 0.2f, 2.12f), white, true);
+            Box(w, body, "BedBlanket", new Vector3(bedX + 0.02f, FloorY + 0.57f, -4.15f), new Vector3(bedW - 0.08f, 0.06f, 1.45f), blanket, false);
+            Box(w, body, "BedPillow", new Vector3(bedX - 0.01f, FloorY + 0.63f, -3.02f), new Vector3(0.80f, 0.14f, 0.36f), white, false);
+            Box(w, body, "BedPillow2", new Vector3(bedX + 0.33f, FloorY + 0.65f, -3.06f), new Vector3(0.46f, 0.12f, 0.32f), towelBlue, false);
+            Box(w, body, "BedBlanketFold", new Vector3(bedX + 0.02f, FloorY + 0.615f, -3.5f), new Vector3(bedW - 0.1f, 0.05f, 0.36f), white, false);
+            Box(w, body, "BedHeadboard", new Vector3(bedX, FloorY + 0.62f, -2.78f), new Vector3(bedW, 0.7f, 0.07f), darkWood, false);
             // Ящики под кроватью со стороны прохода.
             for (int i = 0; i < 3; i++)
             {
                 float dz = -4.45f + i * 0.55f;
-                Box(w, body, "BedDrawer", new Vector3(-0.078f, FloorY + 0.2f, dz), new Vector3(0.025f, 0.26f, 0.48f), innerAccent, false);
-                Box(w, body, "BedDrawerHandle", new Vector3(-0.058f, FloorY + 0.22f, dz), new Vector3(0.03f, 0.035f, 0.16f), chrome, false);
+                Box(w, body, "BedDrawer", new Vector3(bedX + bedW * 0.5f + 0.002f, FloorY + 0.2f, dz), new Vector3(0.025f, 0.26f, 0.48f), innerAccent, false);
+                Box(w, body, "BedDrawerHandle", new Vector3(bedX + bedW * 0.5f + 0.022f, FloorY + 0.22f, dz), new Vector3(0.03f, 0.035f, 0.16f), chrome, false);
             }
             // Полка с книгами и ночник над кроватью.
-            Box(w, body, "BedShelf", new Vector3(-HalfW + 0.1f, 2.62f, -4.45f), new Vector3(0.18f, 0.04f, 0.86f), darkWood, false);
+            Box(w, body, "BedShelf", new Vector3(-HalfW + 0.09f, 2.62f, -4.45f), new Vector3(0.18f, 0.04f, 0.86f), darkWood, false);
             for (int i = 0; i < 4; i++)
                 Box(w, body, "BedBook", new Vector3(-HalfW + 0.1f, 2.76f, -4.76f + i * 0.16f), new Vector3(0.13f, 0.24f, 0.05f),
                     i % 2 == 0 ? bookBlue : bookRed, false);
@@ -607,14 +674,15 @@ namespace Lazarus
                 new Vector3(0f, 0f, 90f));
 
             // Декор: картина, часы, растение на полке.
-            Box(w, body, "WallArt", new Vector3(-1.63f, 2.25f, -2.1f), new Vector3(0.03f, 0.54f, 0.72f), stripeDark, false);
-            Box(w, body, "WallArtInner", new Vector3(-1.61f, 2.25f, -2.1f), new Vector3(0.02f, 0.42f, 0.6f), innerAccent, false);
+            Box(w, body, "WallArt", new Vector3(-1.635f, 2.25f, -2.1f), new Vector3(0.03f, 0.54f, 0.72f), stripeDark, false);
+            Box(w, body, "WallArtInner", new Vector3(-1.612f, 2.25f, -2.1f), new Vector3(0.02f, 0.42f, 0.6f), innerAccent, false);
             Cyl(w, body, "WallClock", new Vector3(0.2f, 3.0f, -5.02f), new Vector3(0.34f, 0.02f, 0.34f), white, false,
                 new Vector3(90f, 0f, 0f));
-            Box(w, body, "CeilingLightLivingFront", new Vector3(0.2f, CeilY - 0.06f, -0.5f), new Vector3(1.0f, 0.05f, 0.22f), lampWarm, false);
+            // Передний светильник полностью под правой панелью потолка (x >= 0.05), не над проёмом люка.
+            Box(w, body, "CeilingLightLivingFront", new Vector3(0.85f, CeilY - 0.06f, -0.5f), new Vector3(0.9f, 0.05f, 0.22f), lampWarm, false);
             Box(w, body, "CeilingLightLivingRear", new Vector3(0.3f, CeilY - 0.06f, -3.2f), new Vector3(0.8f, 0.05f, 0.22f), lampWarm, false);
             Box(w, body, "CeilingLightCab", new Vector3(0f, CeilY - 0.06f, 3.3f), new Vector3(0.5f, 0.05f, 0.2f), lampWarm, false);
-            AddRoomLight(w, body, "LivingLightFront", new Vector3(0.2f, 3.45f, -0.6f), new Color(1f, 0.87f, 0.68f), 1.5f, 6.5f);
+            AddRoomLight(w, body, "LivingLightFront", new Vector3(0.85f, 3.45f, -0.6f), new Color(1f, 0.87f, 0.68f), 1.5f, 6.5f);
             AddRoomLight(w, body, "LivingLightRear", new Vector3(0.25f, 3.45f, -3.3f), new Color(1f, 0.84f, 0.62f), 1.3f, 6.0f);
             AddRoomLight(w, body, "CabLight", new Vector3(0f, 3.45f, 3.5f), new Color(1f, 0.88f, 0.7f), 1.2f, 5.5f);
 
@@ -1014,7 +1082,7 @@ namespace Lazarus
         /// <summary>Багажник на крыше (вне люка) с герметичным боксом и баком.</summary>
         private static void BuildRoofRack(WorldGenerator w, Transform body, float roofH, Material cream, Material black, Material alloy)
         {
-            float y = roofH + 0.05f;
+            float y = roofH + 0.0225f; // низ настила багажника лежит на крыше (roofH)
             float x0 = 0.30f, x1 = 1.58f, z0 = -4.78f, z1 = -2.26f;
             float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
 
@@ -1035,12 +1103,13 @@ namespace Lazarus
                 {
                     float px = ix == 0 ? x0 : x1;
                     float pz = Mathf.Lerp(z0, z1, iz * 0.5f);
-                    Box(w, body, "RackPost", new Vector3(px, y + railH * 0.5f, pz), new Vector3(0.04f, railH, 0.04f), black, false);
+                    Box(w, body, "RackPost", new Vector3(px, y + (railH - 0.0225f) * 0.5f, pz),
+                        new Vector3(0.04f, railH - 0.0225f, 0.04f), black, false);
                 }
             }
 
             // Герметичный бокс.
-            float boxY = y + 0.03f + 0.17f;
+            float boxY = y + 0.0225f + 0.17f;
             Box(w, body, "RoofCargoBox", new Vector3(cx, boxY, -4.2f), new Vector3(0.78f, 0.34f, 0.92f), cream, false);
             Box(w, body, "RoofCargoBoxSeam", new Vector3(cx, boxY + 0.03f, -4.2f), new Vector3(0.8f, 0.025f, 0.94f), black, false);
             for (int s = -1; s <= 1; s += 2)
@@ -1048,7 +1117,7 @@ namespace Lazarus
 
             // Бак (вода/топливо) — цилиндр вдоль оси Z с крышками и стяжками.
             float tankZ = -3.05f;
-            float tankY = y + 0.03f + 0.18f;
+            float tankY = y + 0.0225f + 0.18f;
             Cyl(w, body, "RoofTank", new Vector3(cx, tankY, tankZ), new Vector3(0.36f, 0.42f, 0.36f), alloy, false, new Vector3(90f, 0f, 0f));
             for (int s = -1; s <= 1; s += 2)
             {

@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 
 namespace Lazarus
@@ -74,6 +75,7 @@ namespace Lazarus
         private bool hasPrev;
 
         private readonly Collider[] overlapBuffer = new Collider[128];
+        private readonly Collider[] blockedBuffer = new Collider[96];
         private readonly HashSet<Zombie> ramSeen = new HashSet<Zombie>();
         private readonly Dictionary<int, float> ramCooldown = new Dictionary<int, float>();
         private readonly Dictionary<int, float> sawCooldown = new Dictionary<int, float>();
@@ -86,6 +88,16 @@ namespace Lazarus
             if (Upgrades != null) Upgrades.Controller = this;
             yaw = transform.eulerAngles.y;
             prevYaw = yaw;
+
+            // Дом на колёсах — динамическое препятствие для навигации: зомби не проходят сквозь корпус
+            // и не заходят внутрь, даже когда машина отъехала от места стоянки.
+            NavMeshObstacle obstacle = GetComponent<NavMeshObstacle>();
+            if (obstacle == null) obstacle = gameObject.AddComponent<NavMeshObstacle>();
+            obstacle.shape = NavMeshObstacleShape.Box;
+            obstacle.center = new Vector3(0f, 2.05f, -0.03f);
+            obstacle.size = new Vector3(3.74f, 4.16f, 10.6f);
+            obstacle.carving = true;
+            obstacle.carveOnlyStationary = false;
         }
 
         private void Start()
@@ -238,7 +250,7 @@ namespace Lazarus
 
         private void UpdateDriving(float dt, Keyboard keyboard)
         {
-            bool driver = DriverSeated && !RvUpgradeUI.IsOpen && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen;
+            bool driver = DriverSeated && !RvUpgradeUI.IsOpen && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !ClothingUI.IsOpen;
 
             float throttle = 0f;
             float steerInput = 0f;
@@ -279,6 +291,7 @@ namespace Lazarus
             else
                 steer = Mathf.MoveTowards(steer, 0f, steerSpeed * 1.6f * dt);
 
+            float yawBeforeTurn = yaw;
             lastYawRate = 0f;
             if (Mathf.Abs(speed) > 0.05f)
             {
@@ -287,34 +300,28 @@ namespace Lazarus
                 yaw += yawRate * dt;
             }
 
-            // Перемещение с проверкой препятствий (дома, деревья, стены ангара).
+            // Перемещение с проверкой препятствий (дома, деревья, стены ангара): проверяем габарит
+            // корпуса в новой точке, а не луч-сферу, чтобы машина не втягивалась в стены.
             if (Mathf.Abs(speed) > 0.001f)
             {
                 Vector3 forward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
                 Vector3 pos = transform.position;
                 float step = speed * dt;
-                if (BlockedAhead(pos, Mathf.Sign(speed), Mathf.Abs(step)))
+                Vector3 candidate = pos + new Vector3(forward.x, 0f, forward.z) * step;
+                float bound = (Game.Player != null ? Game.Player.bound : 340f) - 6f;
+                candidate.x = Mathf.Clamp(candidate.x, -bound, bound);
+                candidate.z = Mathf.Clamp(candidate.z, -bound, bound);
+                if (BlockedAt(candidate, yaw))
                 {
+                    yaw = yawBeforeTurn;
+                    lastYawRate = 0f;
                     speed = -speed * 0.08f;
                     if (Mathf.Abs(speed) < 0.15f) speed = 0f;
                     suspensionVelocity -= 0.45f;
                 }
                 else
                 {
-                    pos.x += forward.x * step;
-                    pos.z += forward.z * step;
-                    float bound = (Game.Player != null ? Game.Player.bound : 340f) - 6f;
-                    if (Mathf.Abs(pos.x) > bound)
-                    {
-                        pos.x = Mathf.Clamp(pos.x, -bound, bound);
-                        speed *= 0.4f;
-                    }
-                    if (Mathf.Abs(pos.z) > bound)
-                    {
-                        pos.z = Mathf.Clamp(pos.z, -bound, bound);
-                        speed *= 0.4f;
-                    }
-                    transform.position = new Vector3(pos.x, transform.position.y, pos.z);
+                    transform.position = new Vector3(candidate.x, transform.position.y, candidate.z);
                 }
             }
 
@@ -328,22 +335,26 @@ namespace Lazarus
             leanRoll = Mathf.Lerp(leanRoll, targetLeanRoll, k);
         }
 
-        private bool BlockedAhead(Vector3 pos, float direction, float distance)
+        /// <summary>Перекрыт ли габарит корпуса в точке candidate при повороте testYaw (дома, стены, деревья, лагерь).</summary>
+        private bool BlockedAt(Vector3 candidate, float testYaw)
         {
-            Vector3 forward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-            Vector3 dir = forward * Mathf.Sign(direction);
-            Vector3 origin = pos + dir * 5.45f + Vector3.up * 1.3f;
-            float castDist = distance + 0.35f;
-
-            RaycastHit[] hits = Physics.SphereCastAll(origin, 1.35f, dir, castDist, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < hits.Length; i++)
+            Vector3 center = new Vector3(candidate.x, transform.position.y + 2.25f, candidate.z);
+            Quaternion rot = Quaternion.Euler(0f, testYaw, 0f);
+            // Полугабариты: ширина с молдингами, высота от бампера до крыши, длина от заднего бампера до кенгурятника.
+            Vector3 half = new Vector3(1.84f, 1.93f, 5.42f);
+            int count = Physics.OverlapBoxNonAlloc(center, half, blockedBuffer, rot, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
             {
-                Collider col = hits[i].collider;
+                Collider col = blockedBuffer[i];
                 if (col == null || col.isTrigger) continue;
+                if (col.transform.IsChildOf(transform)) continue;
                 if (col.GetComponentInParent<RvController>() == this) continue;
                 if (col.GetComponentInParent<WorldTerrain>() != null) continue;
                 if (col.GetComponentInParent<Zombie>() != null) continue;
                 if (col.GetComponentInParent<FirstPersonController>() != null) continue;
+                if (col.GetComponentInParent<LootCase>() != null) continue;
+                if (col.GetComponentInParent<WeaponPickup>() != null) continue;
+                if (col.GetComponentInParent<ScrapPickup>() != null) continue;
                 return true;
             }
             return false;
@@ -437,7 +448,7 @@ namespace Lazarus
             if (chainsawVisual == null || !chainsawVisual.gameObject.activeSelf) return;
 
             // Пила молотит постоянно, пока водитель за рулём (и на месте, и на ходу).
-            bool running = DriverSeated && !RvUpgradeUI.IsOpen && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen;
+            bool running = DriverSeated && !RvUpgradeUI.IsOpen && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !ClothingUI.IsOpen;
             if (!running)
             {
                 if (chainsawBar != null) chainsawBar.localRotation = Quaternion.identity;
