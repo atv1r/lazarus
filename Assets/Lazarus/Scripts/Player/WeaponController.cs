@@ -110,6 +110,8 @@ namespace Lazarus
             if (keyboard.digit2Key.wasPressedThisFrame) Select(1);
             if (keyboard.digit3Key.wasPressedThisFrame) Select(2);
 
+            if (keyboard.qKey.wasPressedThisFrame) DropCurrent();
+
             float scroll = mouse.scroll.ReadValue().y;
             if (Mathf.Abs(scroll) > 0.1f) Cycle(scroll > 0f ? 1 : -1);
 
@@ -284,6 +286,59 @@ namespace Lazarus
             kick = Mathf.Min(1.5f, kick + 0.75f);
             crossKick = Mathf.Min(10f, crossKick + 6f);
             Game.Hud?.SetCrosshairKick(crossKick);
+        }
+
+        /// <summary>Выбросить оружие из рук (Q), сохранив магазин, запас, уровень и скин.</summary>
+        private void DropCurrent()
+        {
+            Slot slot = slots[active];
+            if (slot == null || slot.def == null) return;
+
+            int owned = 0;
+            for (int i = 0; i < slots.Length; i++)
+                if (slots[i] != null) owned++;
+            if (owned <= 1)
+            {
+                Game.Message("Нельзя выбросить последнее оружие.");
+                return;
+            }
+
+            Vector3 dropPos = transform.position + transform.forward * 1.3f;
+            WeaponPickup.Drop(dropPos, slot.def, slot.skinId, slot.mag, slot.reserve, slot.level);
+
+            slots[active] = null;
+            reloading = false;
+            meleeSwinging = false;
+            meleeHitDone = true;
+            kick = 0f;
+            crossKick = 0f;
+            aimBlend = 0f;
+            aimTarget = 0f;
+            Game.Hud?.SetCrosshairKick(0f);
+
+            int next = -1;
+            for (int i = 1; i <= slots.Length; i++)
+            {
+                int index = (active + i) % slots.Length;
+                if (slots[index] != null) { next = index; break; }
+            }
+
+            if (next >= 0)
+            {
+                Select(next);
+                Game.Message("Выброшено: " + slot.def.displayName);
+            }
+            else
+            {
+                active = -1;
+                if (viewModelRoot != null)
+                {
+                    for (int i = viewModelRoot.childCount - 1; i >= 0; i--)
+                        Destroy(viewModelRoot.GetChild(i).gameObject);
+                }
+                weaponModelRoot = null;
+                muzzlePoint = null;
+            }
         }
 
         private void Cycle(int direction)

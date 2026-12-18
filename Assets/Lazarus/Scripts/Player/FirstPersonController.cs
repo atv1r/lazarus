@@ -10,6 +10,12 @@ namespace Lazarus
         public Health health;
         public float bound = 360f;
 
+        /// <summary>Высота глаз над корнем персонажа: камера выше плеч, чтобы тело не мешало обзору.</summary>
+        public const float EyeHeight = 1.78f;
+        /// <summary>Вынос камеры вперёд от центра тела: при взгляде вниз тело остаётся видимым.</summary>
+        public const float EyeForward = 0.12f;
+        public static Vector3 EyeLocalOffset => new Vector3(0f, EyeHeight, EyeForward);
+
         public float walkSpeed = 5.4f;
         public float sprintSpeed = 9f;
         public float jumpHeight = 1.25f;
@@ -65,7 +71,7 @@ namespace Lazarus
             var camGo = new GameObject("PlayerCamera");
             camGo.tag = "MainCamera";
             camGo.transform.SetParent(go.transform, false);
-            camGo.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+            camGo.transform.localPosition = EyeLocalOffset;
 
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 75f;
@@ -106,7 +112,7 @@ namespace Lazarus
             if (wasEnabled) controller.enabled = true;
             if (viewCamera != null)
             {
-                viewCamera.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+                viewCamera.transform.localPosition = new Vector3(0f, EyeHeight, EyeForward);
                 viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             }
         }
@@ -185,7 +191,7 @@ namespace Lazarus
             cinemaBlend = 0f;
             if (viewCamera != null)
             {
-                viewCamera.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+                viewCamera.transform.localPosition = EyeLocalOffset;
                 viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
                 viewCamera.fieldOfView = PlayerFov;
             }
@@ -200,7 +206,7 @@ namespace Lazarus
             else return;
 
             float k = Mathf.SmoothStep(0f, 1f, cinemaBlend);
-            Vector3 playerPos = transform.TransformPoint(new Vector3(0f, 1.62f, 0f));
+            Vector3 playerPos = transform.TransformPoint(EyeLocalOffset);
             Quaternion playerRot = transform.rotation * Quaternion.Euler(pitch, 0f, 0f);
 
             Vector3 pos;
@@ -225,7 +231,7 @@ namespace Lazarus
 
             if (!cinemaHold && cinemaBlend <= 0.001f)
             {
-                viewCamera.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+                viewCamera.transform.localPosition = EyeLocalOffset;
                 viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
                 viewCamera.fieldOfView = PlayerFov;
             }
@@ -313,7 +319,7 @@ namespace Lazarus
 
             if (viewCamera != null && !CinematicActive)
             {
-                viewCamera.transform.localPosition = new Vector3(0f, 1.62f + bob, 0f);
+                viewCamera.transform.localPosition = new Vector3(0f, EyeHeight + bob, EyeForward);
                 viewCamera.transform.localRotation = Quaternion.Euler(pitch - recoil, 0f, 0f);
             }
         }

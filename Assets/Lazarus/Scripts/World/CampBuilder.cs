@@ -77,14 +77,14 @@ namespace Lazarus
             restGo.transform.localPosition = new Vector3(0.9f, 0.1f, 0.85f);
             restGo.AddComponent<RestSpot>();
 
-            TraderStall(w, camp, new Vector3(-6.0f, 0f, -2.2f), 52f);
-            ClothingStall(w, camp, new Vector3(8.4f, 0f, -1.2f), -78f);
+            TraderStall(w, camp, WorldLayout.CampTraderStall, WorldLayout.CampTraderStallYaw);
+            ClothingStall(w, camp, WorldLayout.CampClothingStall, WorldLayout.CampTraderStallYaw);
             WorkbenchProps(w, camp, new Vector3(5.1f, 0f, 2.7f), 14f);
 
             // Флаг лагеря.
             var flag = new GameObject("CampFlag").transform;
             flag.SetParent(camp, false);
-            flag.localPosition = new Vector3(-10.2f, 0f, 3.2f);
+            flag.localPosition = new Vector3(-12.8f, 0f, -1.8f);
             w.Shape(PrimitiveType.Cylinder, "FlagPole", new Vector3(0f, 4.1f, 0f), new Vector3(0.16f, 4.1f, 0.16f), M.DarkMetal, flag, true);
             w.Shape(PrimitiveType.Sphere, "FlagTop", new Vector3(0f, 8.25f, 0f), Vector3.one * 0.26f, M.Brass, flag, false);
             w.Shape(PrimitiveType.Cylinder, "FlagBase", new Vector3(0f, 0.15f, 0f), new Vector3(0.6f, 0.15f, 0.6f), M.Concrete, flag, false);
@@ -369,8 +369,8 @@ namespace Lazarus
             // ---------- Ящики и патроны сбоку от ларька ----------
             var propsRoot = new GameObject("StallProps").transform;
             propsRoot.SetParent(stall, false);
-            propsRoot.localPosition = new Vector3(-2.5f, 0f, 0.3f);
-            propsRoot.localRotation = Quaternion.Euler(0f, -18f, 0f);
+            propsRoot.localPosition = new Vector3(2.5f, 0f, 0.3f);
+            propsRoot.localRotation = Quaternion.Euler(0f, 18f, 0f);
             w.Prim("SupplyCrate", new Vector3(0f, 0.42f, 0f), new Vector3(0.95f, 0.78f, 0.75f), M.Wood, propsRoot, true);
             w.Prim("SupplyCrateBand", new Vector3(0f, 0.42f, 0f), new Vector3(0.99f, 0.14f, 0.79f), metal, propsRoot, false);
             w.Prim("SupplyCrateLid", new Vector3(0f, 0.84f, 0f), new Vector3(1.01f, 0.06f, 0.8f),

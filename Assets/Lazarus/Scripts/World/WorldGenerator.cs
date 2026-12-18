@@ -305,6 +305,31 @@ namespace Lazarus
             paths.Add(new PathSeg(new Vector3(from.x, 0f, from.z), new Vector3(to.x, 0f, to.z), width * 0.5f));
         }
 
+        /// <summary>
+        /// Точка находится на открытом воздухе и на земле: вне зарезервированных участков
+        /// (дома, заводы, ангар, церковь, лагерь, парковка и т. п.) и вне пятен домов.
+        /// Используется спавном зомби, чтобы они не появлялись на крышах и внутри построек.
+        /// </summary>
+        public bool IsOutdoorGround(Vector3 p, float margin = 0.6f)
+        {
+            float half = size * 0.5f - 4f;
+            if (Mathf.Abs(p.x) > half || Mathf.Abs(p.z) > half) return false;
+
+            foreach (var rect in reserved)
+            {
+                if (Mathf.Abs(p.x - rect.x) < rect.hx + margin &&
+                    Mathf.Abs(p.z - rect.z) < rect.hz + margin) return false;
+            }
+
+            foreach (var site in houses)
+            {
+                Vector3 local = Quaternion.Euler(0f, -site.yaw, 0f) * (p - site.position);
+                if (Mathf.Abs(local.x) < site.core.x + margin &&
+                    Mathf.Abs(local.z) < site.core.y + margin) return false;
+            }
+            return true;
+        }
+
         /// <summary>Проверка: свободно ли место от дорог, построек, полей, тропинок и лагеря.</summary>
         public bool IsFree(float x, float z, float clearance)
         {

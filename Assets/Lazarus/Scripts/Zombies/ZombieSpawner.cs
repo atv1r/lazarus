@@ -108,11 +108,11 @@ namespace Lazarus
                 }
 
                 if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 16f, NavMesh.AllAreas) &&
-                    !CampZone.Contains(hit.position))
+                    IsValidSpawn(hit.position))
                     return hit.position;
             }
 
-            // Запасной вариант: точка в стороне от лагеря.
+            // Запасной вариант: точка в стороне от лагеря, тоже только на открытой земле.
             Vector3 away = player - WorldLayout.Camp;
             away.y = 0f;
             if (away.sqrMagnitude < 1f) away = Vector3.forward;
@@ -122,10 +122,51 @@ namespace Lazarus
             fallback.z = Mathf.Clamp(fallback.z, -worldRadius, worldRadius);
             if (CampZone.Contains(fallback)) fallback = CampZone.ClosestOutside(fallback, 6f);
             if (NavMesh.SamplePosition(fallback, out NavMeshHit fbHit, 20f, NavMesh.AllAreas) &&
-                !CampZone.Contains(fbHit.position))
+                IsValidSpawn(fbHit.position))
                 return fbHit.position;
 
+            // Перебор колец вокруг игрока, пока не найдём открытую землю вне построек.
+            float[] radii = { minDistance, minDistance + 7f, maxDistance, maxDistance + 12f };
+            for (int ring = 0; ring < radii.Length; ring++)
+            {
+                for (int step = 0; step < 24; step++)
+                {
+                    float angle = (step + ring * 7f) * 15f * Mathf.Deg2Rad;
+                    Vector3 candidate = player + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radii[ring];
+                    candidate.x = Mathf.Clamp(candidate.x, -worldRadius, worldRadius);
+                    candidate.z = Mathf.Clamp(candidate.z, -worldRadius, worldRadius);
+                    if (CampZone.Contains(candidate)) continue;
+                    if (NavMesh.SamplePosition(candidate, out NavMeshHit ringHit, 14f, NavMesh.AllAreas) &&
+                        IsValidSpawn(ringHit.position))
+                        return ringHit.position;
+                }
+            }
+
+            // Последний резерв: гарантированно ставим на высоту земли, а не на крышу или в текстуру.
+            WorldGenerator world = Game.World;
+            if (world != null)
+            {
+                fallback.y = world.Ground(fallback.x, fallback.z);
+                if (!world.IsOutdoorGround(fallback, 0.6f)) fallback = world.RandomLootPoint();
+            }
             return fallback;
+        }
+
+        private static bool IsValidSpawn(Vector3 position)
+        {
+            if (CampZone.Contains(position)) return false;
+            WorldGenerator world = Game.World;
+            if (world != null)
+            {
+                // Только открытая земля: не крыша, не интерьер, не зарезервированная постройка.
+                if (!world.IsOutdoorGround(position, 0.8f)) return false;
+                float ground = world.Ground(position.x, position.z);
+                if (Mathf.Abs(position.y - ground) > 1.2f) return false;
+                // Не спавним вплотную к стене/мебели.
+                Vector3 check = new Vector3(position.x, ground + 0.5f, position.z);
+                if (Physics.CheckSphere(check, 0.36f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            }
+            return true;
         }
 
         public void Register(Zombie zombie)

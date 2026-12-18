@@ -553,30 +553,33 @@ namespace Lazarus
 
             if (IsBoss)
             {
-                ScrapPickup.Create(dropPos, 30 + round * 4);
-                ScrapPickup.Create(dropPos + new Vector3(0.45f, 0f, 0.25f), 20 + round * 3);
+                ScrapPickup.Create(dropPos, 30 + round * 4, ScrapPickup.DropLifetime);
+                ScrapPickup.Create(dropPos + new Vector3(0.45f, 0f, 0.25f), 20 + round * 3, ScrapPickup.DropLifetime);
                 for (int i = 0; i < 2; i++)
                 {
                     WeaponDef def = WeaponDatabase.RandomWeapon();
                     WeaponPickup.Create(dropPos + Vector3.up * 0.23f + new Vector3(i * 0.38f, 0f, 0.25f),
-                        def, true, Mathf.Max(10, def.ammoPerPickup));
+                        def, true, Mathf.Max(10, def.ammoPerPickup), null, WeaponPickup.DropLifetime);
                 }
                 WeaponPickup.Create(dropPos + Vector3.up * 0.23f + new Vector3(-0.32f, 0f, 0.25f),
-                    WeaponDatabase.RandomWeapon());
+                    WeaponDatabase.RandomWeapon(), false, 0, null, WeaponPickup.DropLifetime);
                 return;
             }
 
             if (Random.value < 0.45f)
-                ScrapPickup.Create(dropPos, Mathf.Max(3, Mathf.RoundToInt((4 + round * 2) * scoreMult)));
+                ScrapPickup.Create(dropPos, Mathf.Max(3, Mathf.RoundToInt((4 + round * 2) * scoreMult)),
+                    ScrapPickup.DropLifetime);
 
             if (Random.value < 0.14f)
             {
                 WeaponDef def = WeaponDatabase.RandomWeapon();
-                WeaponPickup.Create(dropPos + Vector3.up * 0.23f, def, true, Mathf.Max(8, def.ammoPerPickup / 2));
+                WeaponPickup.Create(dropPos + Vector3.up * 0.23f, def, true, Mathf.Max(8, def.ammoPerPickup / 2),
+                    null, WeaponPickup.DropLifetime);
             }
 
             if (Random.value < 0.03f)
-                WeaponPickup.Create(dropPos + Vector3.up * 0.23f, WeaponDatabase.RandomWeapon());
+                WeaponPickup.Create(dropPos + Vector3.up * 0.23f, WeaponDatabase.RandomWeapon(), false, 0, null,
+                    WeaponPickup.DropLifetime);
         }
     }
 }

@@ -187,11 +187,12 @@ namespace Lazarus
             if (Game.Player == null || seatedSeat == null) return;
             Vector3 eye = seatedSeat.transform.position + Vector3.up * seatedSeat.eyeOffset.y +
                           transform.forward * seatedSeat.eyeOffset.z;
-            Vector3 rootPos = eye - Vector3.up * 1.62f;
-            Game.Player.Teleport(rootPos, transform.eulerAngles.y + seatedSeat.eyeOffset.x, 0f);
+            float yaw = transform.eulerAngles.y + seatedSeat.eyeOffset.x;
+            Vector3 rootPos = eye - Quaternion.Euler(0f, yaw, 0f) * FirstPersonController.EyeLocalOffset;
+            Game.Player.Teleport(rootPos, yaw, 0f);
             if (Game.Player.viewCamera != null)
             {
-                Game.Player.viewCamera.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+                Game.Player.viewCamera.transform.localPosition = FirstPersonController.EyeLocalOffset;
                 Game.Player.viewCamera.transform.localRotation = Quaternion.Euler(lookPitch, lookYaw, 0f);
             }
         }

@@ -150,9 +150,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Lazarus.GameBootstrap
   worldSeed: 1337
   worldSize: 760
-  firstPreparationSeconds: 40
-  betweenWavesSeconds: 45
-  baseWaveKills: 8
 --- !u!4 &913886372
 Transform:
   m_ObjectHideFlags: 0

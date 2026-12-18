@@ -20,6 +20,14 @@ namespace Lazarus
         public static readonly Vector3 CampPathStart = new Vector3(-33f, 0f, -40f);
         public static readonly Vector3 CampPathEnd = new Vector3(-7f, 0f, -40f);
 
+        // Ларьки в лагере: апгрейды и гардероб стоят рядом, кейс-рулетка — ровно между ними.
+        public static readonly Vector3 CampTraderStall = new Vector3(-6f, 0f, -2.2f);
+        public const float CampTraderStallYaw = 52f;
+        public static readonly Vector3 CampClothingStall =
+            CampTraderStall + Quaternion.Euler(0f, CampTraderStallYaw, 0f) * new Vector3(-7.0f, 0f, 0.15f);
+        public static readonly Vector3 CampLootCase =
+            CampTraderStall + Quaternion.Euler(0f, CampTraderStallYaw, 0f) * new Vector3(-3.5f, 0f, 1.15f);
+
         // Дом на колёсах стоит у дороги севернее тропинки к лагерю (вся площадка в ровном коридоре дороги).
         public static readonly Vector3 RvParking = new Vector3(-7.7f, 0f, -29.5f);
         public const float RvParkingYaw = 0f;

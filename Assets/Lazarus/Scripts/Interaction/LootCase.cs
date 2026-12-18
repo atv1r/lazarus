@@ -7,7 +7,7 @@ namespace Lazarus
     /// Кейс-рулетка: стоит в случайном месте мира, продаёт прокрут 3D-рулетки за монеты.
     /// Крышка открывается, из внутренностей кейса вылетает карусель настоящих 3D-моделей оружия,
     /// модели сменяют друг друга и замедляются, пока приз не остановится над открытым кейсом.
-    /// У игрока 30 секунд, чтобы забрать оружие (E): иначе оно медленно опускается внутрь и кейс закрывается.
+    /// У игрока 10 секунд, чтобы забрать оружие (E): иначе оно медленно опускается внутрь и кейс закрывается.
     /// Если выпадает ДЖОКЕР — над кейсом появляется анимированная карта джокера, кейс загорается красным,
     /// исчезает и появляется в случайном месте: внутри дома или у стены дома/здания.
     /// </summary>
@@ -24,7 +24,7 @@ namespace Lazarus
         private const float SpinRadius = 0.98f;
         private const float HoverHeight = 1.38f;
         private const float SpinTurns = 4f;
-        private const float OfferDuration = 30f;
+        private const float OfferDuration = 10f;
         private const float DescendDuration = 2.2f;
         private const float CloseDuration = 0.75f;
         private const float JokerRevealTime = 2.3f;
@@ -370,7 +370,7 @@ namespace Lazarus
                 return;
             }
 
-            // Обычный приз: над открытым кейсом появляется настоящий WeaponPickup на 30 секунд.
+            // Обычный приз: над открытым кейсом появляется настоящий WeaponPickup на 10 секунд.
             offerBasePos = slots[0].holder.position;
             ShowSlot(0, null);
             ShowSlot(1, null);
@@ -389,7 +389,7 @@ namespace Lazarus
             UpdateOfferingBanner();
             if (prize.def != null)
                 Game.Message("Рулетка: [" + WeaponDatabase.RarityName(prize.rarity) + "] " + prize.def.displayName +
-                             " — забери оружие из кейса за 30 секунд!");
+                             " — забери оружие из кейса за 10 секунд!");
         }
 
         private void UpdateOfferingBanner()
@@ -510,7 +510,7 @@ namespace Lazarus
             if (prize.def == null) return;
             Vector3 drop = transform.position + transform.forward * 1.4f;
             if (Game.World != null) drop.y = Game.World.Ground(drop.x, drop.z) + 0.02f;
-            WeaponPickup.Create(drop, prize.def);
+            WeaponPickup.Drop(drop, prize.def);
         }
 
         private void ResetSpinRoot()
@@ -793,23 +793,19 @@ namespace Lazarus
             }
         }
 
-        /// <summary>Смещение первого кейса относительно центра лагеря: слева от тропы, рядом с костром и спавном.</summary>
-        public static readonly Vector3 CampSpawnOffset = new Vector3(-3.45f, 0f, 3.15f);
+        /// <summary>Смещение первого кейса относительно центра лагеря: между ларьками апгрейдов и гардероба.</summary>
+        public static readonly Vector3 CampSpawnOffset = WorldLayout.CampLootCase;
 
         public static void SpawnInitial()
         {
             if (instance != null || Game.World == null) return;
 
-            // Первый кейс всегда ждёт игрока в лагере — рядом с костром и точкой спавна.
+            // Первый кейс всегда ждёт игрока в лагере — между ларьками апгрейдов и гардероба.
             Vector3 point = WorldLayout.Camp + CampSpawnOffset;
             point.y = Game.World.Ground(point.x, point.z) + 0.02f;
 
-            // Разворачиваем кейс передней панелью к игроку на спавне.
-            Vector3 toSpawn = WorldLayout.Spawn - point;
-            toSpawn.y = 0f;
-            float yaw = toSpawn.sqrMagnitude > 0.01f
-                ? Mathf.Atan2(toSpawn.x, toSpawn.z) * Mathf.Rad2Deg
-                : 0f;
+            // Разворачиваем кейс передней панелью туда же, куда смотрят ларьки.
+            float yaw = WorldLayout.CampTraderStallYaw;
 
             var go = new GameObject("LootCase");
             go.transform.position = point;

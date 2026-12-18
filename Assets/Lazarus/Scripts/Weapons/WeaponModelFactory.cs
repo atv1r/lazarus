@@ -19,8 +19,9 @@ namespace Lazarus
             Material poly = WeaponSkins.Polymer(skin, m);
             Material wood = WeaponSkins.Wood(skin, m);
             Material accent = WeaponSkins.Accent(skin, m);
-            Material lens = m.SkinMat("wm_lens", new Color(0.03f, 0.07f, 0.1f), null, 0.4f, 0.92f);
-            Material glass = m.SkinMat("wm_glass", new Color(0.16f, 0.32f, 0.4f), null, 0.5f, 0.92f);
+            // Стекло и линзы прицелов действительно прозрачные: сквозь них видно цель в ADS.
+            Material lens = m.TransparentGlass("wm_lens", new Color(0.03f, 0.07f, 0.1f), 0.3f);
+            Material glass = m.TransparentGlass("wm_glass", new Color(0.16f, 0.32f, 0.4f), 0.22f);
             Material reticle = m.SkinMat("wm_reticle", new Color(0.55f, 1f, 0.78f), null, 0f, 0f, true);
             Material reticleCyan = m.SkinMat("wm_reticle_cyan", new Color(0.35f, 0.95f, 1f), null, 0f, 0f, true);
             Material dotRed = m.SkinMat("wm_dot_red", new Color(1f, 0.14f, 0.08f), null, 0f, 0f, true);
@@ -865,8 +866,9 @@ namespace Lazarus
             // Рама, спуск, целик.
             B(r, "Frame", new Vector3(0f, 0.02f, 0.06f), new Vector3(0.052f, 0.04f, 0.22f), Vector3.zero, metal);
             B(r, "TopStrap", new Vector3(0f, 0.135f, 0.02f), new Vector3(0.048f, 0.022f, 0.15f), Vector3.zero, dark);
-            B(r, "RearSight", new Vector3(0f, 0.15f, -0.052f), new Vector3(0.05f, 0.022f, 0.024f), Vector3.zero, dark);
-            B(r, "RearSightNotch", new Vector3(0f, 0.151f, -0.04f), new Vector3(0.014f, 0.02f, 0.028f), Vector3.zero, accent);
+            B(r, "RearSightL", new Vector3(-0.018f, 0.158f, -0.052f), new Vector3(0.016f, 0.024f, 0.024f), Vector3.zero, dark);
+            B(r, "RearSightR", new Vector3(0.018f, 0.158f, -0.052f), new Vector3(0.016f, 0.024f, 0.024f), Vector3.zero, dark);
+            B(r, "RearSightBridge", new Vector3(0f, 0.14f, -0.052f), new Vector3(0.04f, 0.008f, 0.024f), Vector3.zero, dark);
             B(r, "TriggerGuardFront", new Vector3(0f, -0.028f, 0.085f), new Vector3(0.016f, 0.065f, 0.014f), Vector3.zero, dark);
             B(r, "TriggerGuardBottom", new Vector3(0f, -0.06f, 0.038f), new Vector3(0.016f, 0.014f, 0.11f), Vector3.zero, dark);
             B(r, "Trigger", new Vector3(0f, -0.022f, 0.04f), new Vector3(0.012f, 0.045f, 0.014f), new Vector3(-16f, 0f, 6f), brass);
@@ -901,7 +903,9 @@ namespace Lazarus
             B(r, "ReceiverSidePlateL", new Vector3(-0.045f, 0.075f, 0.0f), new Vector3(0.008f, 0.058f, 0.085f), Vector3.zero, accent);
             B(r, "ReceiverSidePlateR", new Vector3(0.045f, 0.075f, 0.0f), new Vector3(0.008f, 0.058f, 0.085f), Vector3.zero, accent);
             B(r, "TopLever", new Vector3(0.015f, 0.122f, -0.015f), new Vector3(0.022f, 0.014f, 0.085f), Vector3.zero, brass);
-            B(r, "RearSight", new Vector3(0f, 0.126f, -0.045f), new Vector3(0.03f, 0.014f, 0.018f), Vector3.zero, dark);
+            B(r, "RearSightBase", new Vector3(0f, 0.14f, -0.045f), new Vector3(0.03f, 0.012f, 0.02f), Vector3.zero, dark);
+            B(r, "RearSightL", new Vector3(-0.015f, 0.131f, -0.045f), new Vector3(0.008f, 0.022f, 0.02f), Vector3.zero, dark);
+            B(r, "RearSightR", new Vector3(0.015f, 0.131f, -0.045f), new Vector3(0.008f, 0.022f, 0.02f), Vector3.zero, dark);
             B(r, "FrontBead", new Vector3(0f, 0.128f, 0.47f), new Vector3(0.014f, 0.018f, 0.018f), Vector3.zero, brass);
             B(r, "TriggerGuardFront", new Vector3(0f, -0.025f, 0.075f), new Vector3(0.016f, 0.068f, 0.016f), Vector3.zero, dark);
             B(r, "TriggerGuardBottom", new Vector3(0f, -0.06f, 0.025f), new Vector3(0.018f, 0.014f, 0.12f), Vector3.zero, dark);
@@ -978,8 +982,9 @@ namespace Lazarus
             B(r, "MagRelease", new Vector3(0.033f, 0.0f, 0.02f), new Vector3(0.012f, 0.022f, 0.022f), Vector3.zero, dark);
             B(r, "BackPlate", new Vector3(0f, 0.086f, -0.062f), new Vector3(0.036f, 0.05f, 0.02f), Vector3.zero, dark);
             B(r, "SelectorSwitch", new Vector3(-0.033f, 0.082f, -0.018f), new Vector3(0.014f, 0.022f, 0.034f), new Vector3(0f, 0f, 20f), accent);
-            B(r, "RearSight", new Vector3(0f, 0.122f, -0.032f), new Vector3(0.042f, 0.02f, 0.022f), Vector3.zero, dark);
-            B(r, "RearSightNotch", new Vector3(0f, 0.128f, -0.025f), new Vector3(0.013f, 0.015f, 0.02f), Vector3.zero, accent);
+            B(r, "RearSightBase", new Vector3(0f, 0.122f, -0.032f), new Vector3(0.036f, 0.012f, 0.022f), Vector3.zero, dark);
+            B(r, "RearSightL", new Vector3(-0.015f, 0.131f, -0.032f), new Vector3(0.014f, 0.026f, 0.022f), Vector3.zero, dark);
+            B(r, "RearSightR", new Vector3(0.015f, 0.131f, -0.032f), new Vector3(0.014f, 0.026f, 0.022f), Vector3.zero, dark);
             B(r, "FrontSight", new Vector3(0f, 0.124f, 0.218f), new Vector3(0.014f, 0.026f, 0.02f), Vector3.zero, dark);
             S(r, "FrontDot", new Vector3(0f, 0.133f, 0.22f), 0.01f, accent);
         }
@@ -1056,11 +1061,17 @@ namespace Lazarus
             CZ(r, "StockTubeR", new Vector3(0.036f, 0.07f, -0.275f), 0.018f, 0.24f, dark);
             B(r, "StockButt", new Vector3(0f, 0.035f, -0.395f), new Vector3(0.11f, 0.15f, 0.03f), Vector3.zero, poly);
             B(r, "StockButtPad", new Vector3(0f, 0.035f, -0.414f), new Vector3(0.105f, 0.145f, 0.014f), Vector3.zero, dark);
-            // Диоптрический прицел.
-            B(r, "RearDrum", new Vector3(0f, 0.155f, -0.06f), new Vector3(0.05f, 0.05f, 0.03f), new Vector3(0f, 0f, 45f), dark);
-            S(r, "RearAperture", new Vector3(0f, 0.155f, -0.043f), 0.018f, accent);
-            B(r, "FrontHood", new Vector3(0f, 0.158f, 0.38f), new Vector3(0.036f, 0.052f, 0.03f), Vector3.zero, dark);
-            B(r, "FrontPost", new Vector3(0f, 0.152f, 0.38f), new Vector3(0.008f, 0.03f, 0.02f), Vector3.zero, accent);
+            // Диоптрический прицел: кольцо с открытым центром и мушка в намушнике.
+            B(r, "RearSightBase", new Vector3(0f, 0.135f, -0.06f), new Vector3(0.044f, 0.016f, 0.03f), Vector3.zero, dark);
+            B(r, "RearRingTop", new Vector3(0f, 0.176f, -0.06f), new Vector3(0.04f, 0.007f, 0.022f), Vector3.zero, dark);
+            B(r, "RearRingBottom", new Vector3(0f, 0.142f, -0.06f), new Vector3(0.04f, 0.007f, 0.022f), Vector3.zero, dark);
+            B(r, "RearRingL", new Vector3(-0.0165f, 0.159f, -0.06f), new Vector3(0.007f, 0.03f, 0.022f), Vector3.zero, dark);
+            B(r, "RearRingR", new Vector3(0.0165f, 0.159f, -0.06f), new Vector3(0.007f, 0.03f, 0.022f), Vector3.zero, dark);
+            B(r, "FrontHoodL", new Vector3(-0.018f, 0.166f, 0.38f), new Vector3(0.01f, 0.048f, 0.03f), Vector3.zero, dark);
+            B(r, "FrontHoodR", new Vector3(0.018f, 0.166f, 0.38f), new Vector3(0.01f, 0.048f, 0.03f), Vector3.zero, dark);
+            B(r, "FrontHoodTop", new Vector3(0f, 0.193f, 0.38f), new Vector3(0.044f, 0.008f, 0.03f), Vector3.zero, dark);
+            B(r, "FrontSightBase", new Vector3(0f, 0.14f, 0.38f), new Vector3(0.03f, 0.016f, 0.03f), Vector3.zero, dark);
+            B(r, "FrontPost", new Vector3(0f, 0.169f, 0.38f), new Vector3(0.006f, 0.03f, 0.016f), Vector3.zero, accent);
             S(r, "SlingLoopFront", new Vector3(0f, 0.0f, 0.37f), 0.032f, brass);
         }
 
@@ -1095,8 +1106,8 @@ namespace Lazarus
             B(r, "Trigger", new Vector3(0f, -0.008f, 0.0f), new Vector3(0.012f, 0.038f, 0.012f), new Vector3(-16f, 0f, 0f), brass);
             // Прицел: целик с апертурой и мушка в намушнике.
             B(r, "RearSightBase", new Vector3(0f, 0.128f, 0.0f), new Vector3(0.04f, 0.02f, 0.045f), Vector3.zero, dark);
-            B(r, "RearSightEarL", new Vector3(-0.017f, 0.148f, 0.0f), new Vector3(0.01f, 0.03f, 0.035f), Vector3.zero, dark);
-            B(r, "RearSightEarR", new Vector3(0.017f, 0.148f, 0.0f), new Vector3(0.01f, 0.03f, 0.035f), Vector3.zero, dark);
+            B(r, "RearSightEarL", new Vector3(-0.019f, 0.158f, 0.0f), new Vector3(0.01f, 0.034f, 0.035f), Vector3.zero, dark);
+            B(r, "RearSightEarR", new Vector3(0.019f, 0.158f, 0.0f), new Vector3(0.01f, 0.034f, 0.035f), Vector3.zero, dark);
             B(r, "FrontSightBase", new Vector3(0f, 0.14f, 0.455f), new Vector3(0.034f, 0.03f, 0.04f), Vector3.zero, dark);
             B(r, "FrontSightEarL", new Vector3(-0.018f, 0.165f, 0.455f), new Vector3(0.009f, 0.035f, 0.03f), Vector3.zero, dark);
             B(r, "FrontSightEarR", new Vector3(0.018f, 0.165f, 0.455f), new Vector3(0.009f, 0.035f, 0.03f), Vector3.zero, dark);
@@ -1142,10 +1153,10 @@ namespace Lazarus
             B(r, "TriggerGuardBottom", new Vector3(0f, -0.053f, 0.0f), new Vector3(0.016f, 0.014f, 0.12f), Vector3.zero, dark);
             B(r, "Trigger", new Vector3(0f, -0.02f, 0.0f), new Vector3(0.012f, 0.04f, 0.012f), new Vector3(-16f, 0f, 0f), brass);
             // Прицел.
-            B(r, "RearSightBase", new Vector3(0f, 0.13f, 0.11f), new Vector3(0.042f, 0.018f, 0.07f), Vector3.zero, dark);
-            B(r, "RearSightLeaf", new Vector3(0f, 0.148f, 0.095f), new Vector3(0.03f, 0.012f, 0.09f), new Vector3(-18f, 0f, 0f), metal);
-            B(r, "RearSightNotchL", new Vector3(-0.013f, 0.158f, 0.055f), new Vector3(0.008f, 0.018f, 0.014f), Vector3.zero, dark);
-            B(r, "RearSightNotchR", new Vector3(0.013f, 0.158f, 0.055f), new Vector3(0.008f, 0.018f, 0.014f), Vector3.zero, dark);
+            B(r, "RearSightBase", new Vector3(0f, 0.13f, 0.09f), new Vector3(0.042f, 0.014f, 0.065f), Vector3.zero, dark);
+            B(r, "RearSightLeaf", new Vector3(0f, 0.14f, 0.09f), new Vector3(0.042f, 0.01f, 0.05f), Vector3.zero, metal);
+            B(r, "RearSightNotchL", new Vector3(-0.014f, 0.168f, 0.055f), new Vector3(0.008f, 0.03f, 0.016f), Vector3.zero, dark);
+            B(r, "RearSightNotchR", new Vector3(0.014f, 0.168f, 0.055f), new Vector3(0.008f, 0.03f, 0.016f), Vector3.zero, dark);
             B(r, "FrontSightBase", new Vector3(0f, 0.145f, 0.67f), new Vector3(0.044f, 0.04f, 0.05f), Vector3.zero, dark);
             B(r, "FrontSightEarL", new Vector3(-0.025f, 0.175f, 0.67f), new Vector3(0.01f, 0.045f, 0.036f), Vector3.zero, dark);
             B(r, "FrontSightEarR", new Vector3(0.025f, 0.175f, 0.67f), new Vector3(0.01f, 0.045f, 0.036f), Vector3.zero, dark);
@@ -1284,10 +1295,15 @@ namespace Lazarus
             B(r, "GuardFront", new Vector3(0f, -0.045f, 0.035f), new Vector3(0.016f, 0.06f, 0.014f), Vector3.zero, dark);
             B(r, "GuardBottom", new Vector3(0f, -0.072f, 0.0f), new Vector3(0.016f, 0.014f, 0.085f), Vector3.zero, dark);
             B(r, "Trigger", new Vector3(0f, -0.04f, 0.0f), new Vector3(0.012f, 0.038f, 0.012f), new Vector3(-16f, 0f, 0f), brass);
-            // Прицел-кольцо (ghost ring) и мушка с точкой.
+            // Прицел-кольцо (ghost ring) и мушка с точкой: кольцо собрано из тонких перекладин,
+            // центр открыт для прицеливания.
             B(r, "RearSightBase", new Vector3(0f, 0.145f, -0.06f), new Vector3(0.046f, 0.03f, 0.04f), Vector3.zero, dark);
-            CZ(r, "RearGhostRing", new Vector3(0f, 0.175f, -0.05f), 0.05f, 0.018f, dark);
-            CZ(r, "RearGhostHole", new Vector3(0f, 0.175f, -0.045f), 0.028f, 0.02f, accent);
+            B(r, "RearGhostRingL", new Vector3(-0.03f, 0.176f, -0.05f), new Vector3(0.01f, 0.054f, 0.018f), Vector3.zero, dark);
+            B(r, "RearGhostRingR", new Vector3(0.03f, 0.176f, -0.05f), new Vector3(0.01f, 0.054f, 0.018f), Vector3.zero, dark);
+            B(r, "RearGhostRingTop", new Vector3(0f, 0.198f, -0.05f), new Vector3(0.07f, 0.008f, 0.018f), Vector3.zero, dark);
+            B(r, "RearGhostRingBottom", new Vector3(0f, 0.154f, -0.05f), new Vector3(0.07f, 0.008f, 0.018f), Vector3.zero, dark);
+            S(r, "RearGhostDotL", new Vector3(-0.03f, 0.176f, -0.041f), 0.007f, accent);
+            S(r, "RearGhostDotR", new Vector3(0.03f, 0.176f, -0.041f), 0.007f, accent);
             B(r, "FrontSightBase", new Vector3(0f, 0.158f, 0.81f), new Vector3(0.04f, 0.03f, 0.035f), Vector3.zero, dark);
             B(r, "FrontSightEarL", new Vector3(-0.02f, 0.185f, 0.81f), new Vector3(0.01f, 0.035f, 0.03f), Vector3.zero, dark);
             B(r, "FrontSightEarR", new Vector3(0.02f, 0.185f, 0.81f), new Vector3(0.01f, 0.035f, 0.03f), Vector3.zero, dark);
@@ -1329,9 +1345,8 @@ namespace Lazarus
             B(r, "Hammer", new Vector3(0f, 0.115f, -0.085f), new Vector3(0.022f, 0.045f, 0.028f), new Vector3(-24f, 0f, 0f), dark);
             // Прицел: целик-«седло» и мушка.
             B(r, "RearSightBase", new Vector3(0f, 0.132f, 0.16f), new Vector3(0.042f, 0.016f, 0.05f), Vector3.zero, dark);
-            B(r, "RearSightL", new Vector3(-0.02f, 0.155f, 0.16f), new Vector3(0.014f, 0.036f, 0.03f), Vector3.zero, dark);
-            B(r, "RearSightR", new Vector3(0.02f, 0.155f, 0.16f), new Vector3(0.014f, 0.036f, 0.03f), Vector3.zero, dark);
-            B(r, "RearSightNotch", new Vector3(0f, 0.148f, 0.16f), new Vector3(0.012f, 0.02f, 0.032f), Vector3.zero, accent);
+            B(r, "RearSightL", new Vector3(-0.021f, 0.155f, 0.16f), new Vector3(0.014f, 0.036f, 0.03f), Vector3.zero, dark);
+            B(r, "RearSightR", new Vector3(0.021f, 0.155f, 0.16f), new Vector3(0.014f, 0.036f, 0.03f), Vector3.zero, dark);
             B(r, "FrontSightBlade", new Vector3(0f, 0.135f, 0.82f), new Vector3(0.012f, 0.042f, 0.03f), new Vector3(14f, 0f, 0f), brass);
             S(r, "FrontSightBead", new Vector3(0f, 0.155f, 0.812f), 0.014f, accent);
         }
@@ -1465,16 +1480,17 @@ namespace Lazarus
             B(r, "StockButt", new Vector3(0f, 0.055f, -0.425f), new Vector3(0.066f, 0.145f, 0.032f), Vector3.zero, poly);
             B(r, "StockButtPad", new Vector3(0f, 0.055f, -0.446f), new Vector3(0.062f, 0.14f, 0.014f), Vector3.zero, dark);
             B(r, "StockRearPost", new Vector3(0f, 0.055f, -0.39f), new Vector3(0.034f, 0.11f, 0.03f), Vector3.zero, dark);
-            // Оптический прицел с подсветкой.
+            // Оптический прицел с подсветкой: полая труба, прозрачные линзы, открытая ось X=0.
             B(r, "ScopeMount", new Vector3(0f, 0.142f, 0.02f), new Vector3(0.036f, 0.035f, 0.2f), Vector3.zero, dark);
-            B(r, "ScopeRear", new Vector3(0f, 0.185f, -0.085f), new Vector3(0.055f, 0.055f, 0.07f), Vector3.zero, dark);
-            CZ(r, "ScopeTube", new Vector3(0f, 0.188f, 0.04f), 0.048f, 0.3f, metal);
-            CZ(r, "ScopeObjective", new Vector3(0f, 0.188f, 0.2f), 0.064f, 0.075f, dark);
+            HollowTube(r, "ScopeTube", 0f, 0.188f, 0.04f, 0.048f, 0.3f, 0.009f, metal);
+            HollowTube(r, "ScopeObjective", 0f, 0.188f, 0.2f, 0.064f, 0.075f, 0.012f, dark);
             CZ(r, "ScopeObjectiveLens", new Vector3(0f, 0.188f, 0.24f), 0.054f, 0.012f, lens);
-            CZ(r, "ScopeOcular", new Vector3(0f, 0.188f, -0.125f), 0.058f, 0.05f, dark);
+            HollowTube(r, "ScopeOcular", 0f, 0.188f, -0.125f, 0.058f, 0.05f, 0.011f, dark);
             CZ(r, "ScopeEyepiece", new Vector3(0f, 0.188f, -0.152f), 0.044f, 0.012f, glass);
-            B(r, "ScopeTurretTop", new Vector3(0f, 0.222f, 0.04f), new Vector3(0.03f, 0.03f, 0.03f), Vector3.zero, dark);
-            CX(r, "ScopeTurretSide", new Vector3(0.034f, 0.188f, 0.04f), 0.03f, 0.03f, dark);
+            B(r, "ScopeReticleH", new Vector3(0f, 0.188f, -0.12f), new Vector3(0.03f, 0.0025f, 0.0025f), Vector3.zero, accent);
+            B(r, "ScopeReticleV", new Vector3(0f, 0.188f, -0.12f), new Vector3(0.0025f, 0.03f, 0.0025f), Vector3.zero, accent);
+            B(r, "ScopeTurretTop", new Vector3(0f, 0.245f, 0.04f), new Vector3(0.03f, 0.03f, 0.03f), Vector3.zero, dark);
+            CX(r, "ScopeTurretSide", new Vector3(0.05f, 0.188f, 0.04f), 0.03f, 0.03f, dark);
         }
 
         private static void BuildAa12(Transform r, Material metal, Material dark, Material poly, Material wood, Material accent, Material brass, Material cavity)
@@ -1501,7 +1517,9 @@ namespace Lazarus
                 B(r, "BrakePort" + i, new Vector3(0f, 0.115f, 0.635f + i * 0.025f), new Vector3(0.034f, 0.009f, 0.013f), Vector3.zero, accent);
             CZ(r, "Bore", new Vector3(0f, 0.085f, 0.71f), 0.036f, 0.01f, cavity);
             B(r, "FrontSight", new Vector3(0f, 0.16f, 0.585f), new Vector3(0.014f, 0.034f, 0.022f), Vector3.zero, dark);
-            B(r, "RearSightBase", new Vector3(0f, 0.168f, -0.1f), new Vector3(0.044f, 0.026f, 0.035f), Vector3.zero, dark);
+            B(r, "RearSightBase", new Vector3(0f, 0.153f, -0.1f), new Vector3(0.044f, 0.01f, 0.035f), Vector3.zero, dark);
+            B(r, "RearSightL", new Vector3(-0.016f, 0.17f, -0.1f), new Vector3(0.012f, 0.03f, 0.035f), Vector3.zero, dark);
+            B(r, "RearSightR", new Vector3(0.016f, 0.17f, -0.1f), new Vector3(0.012f, 0.03f, 0.035f), Vector3.zero, dark);
             // Барабанный магазин.
             CZ(r, "Drum", new Vector3(0f, 0.01f, 0.135f), 0.24f, 0.11f, metal);
             CZ(r, "DrumRibFront", new Vector3(0f, 0.01f, 0.19f), 0.25f, 0.018f, dark);
@@ -1559,8 +1577,10 @@ namespace Lazarus
             S(r, "Fuse", new Vector3(0f, 0.13f, 0.805f), 0.032f, brass);
             // Прицел: откидная рамка и мушка.
             B(r, "SightBaseRear", new Vector3(0f, 0.225f, 0.08f), new Vector3(0.04f, 0.03f, 0.05f), Vector3.zero, dark);
-            B(r, "RearSightUpright", new Vector3(0f, 0.28f, 0.08f), new Vector3(0.052f, 0.09f, 0.018f), Vector3.zero, dark);
-            B(r, "RearSightAperture", new Vector3(0f, 0.3f, 0.08f), new Vector3(0.024f, 0.024f, 0.022f), Vector3.zero, accent);
+            B(r, "RearSightL", new Vector3(-0.019f, 0.278f, 0.08f), new Vector3(0.012f, 0.086f, 0.018f), Vector3.zero, dark);
+            B(r, "RearSightR", new Vector3(0.019f, 0.278f, 0.08f), new Vector3(0.012f, 0.086f, 0.018f), Vector3.zero, dark);
+            S(r, "RearSightDotL", new Vector3(-0.019f, 0.3f, 0.071f), 0.008f, accent);
+            S(r, "RearSightDotR", new Vector3(0.019f, 0.3f, 0.071f), 0.008f, accent);
             B(r, "FrontSightBase", new Vector3(0f, 0.205f, 0.4f), new Vector3(0.036f, 0.04f, 0.04f), Vector3.zero, dark);
             B(r, "FrontSightPost", new Vector3(0f, 0.25f, 0.4f), new Vector3(0.014f, 0.07f, 0.02f), Vector3.zero, dark);
             S(r, "FrontSightDot", new Vector3(0f, 0.283f, 0.392f), 0.012f, accent);
@@ -1686,20 +1706,20 @@ namespace Lazarus
             B(r, "Mag", new Vector3(0f, -0.085f, 0.15f), new Vector3(0.065f, 0.2f, 0.115f), new Vector3(4f, 0f, 0f), dark);
             B(r, "MagRib", new Vector3(0f, -0.085f, 0.21f), new Vector3(0.03f, 0.14f, 0.008f), Vector3.zero, accent);
             B(r, "MagBase", new Vector3(0f, -0.192f, 0.158f), new Vector3(0.074f, 0.022f, 0.128f), new Vector3(4f, 0f, 0f), metal);
-            // Огромный оптический прицел.
-            B(r, "ScopeMountFront", new Vector3(0f, 0.185f, 0.12f), new Vector3(0.045f, 0.045f, 0.055f), Vector3.zero, dark);
-            B(r, "ScopeMountRear", new Vector3(0f, 0.185f, -0.11f), new Vector3(0.045f, 0.045f, 0.055f), Vector3.zero, dark);
-            CZ(r, "ScopeTube", new Vector3(0f, 0.235f, 0.02f), 0.062f, 0.4f, dark);
-            CZ(r, "ScopeObjective", new Vector3(0f, 0.235f, 0.28f), 0.095f, 0.1f, metal);
-            CZ(r, "ScopeObjectiveRing", new Vector3(0f, 0.235f, 0.33f), 0.105f, 0.025f, dark);
+            // Огромный оптический прицел: полая труба, прозрачные линзы, открытая ось X=0.
+            B(r, "ScopeMountFront", new Vector3(0f, 0.17f, 0.12f), new Vector3(0.045f, 0.03f, 0.055f), Vector3.zero, dark);
+            B(r, "ScopeMountRear", new Vector3(0f, 0.17f, -0.11f), new Vector3(0.045f, 0.03f, 0.055f), Vector3.zero, dark);
+            HollowTube(r, "ScopeTube", 0f, 0.235f, 0.02f, 0.062f, 0.4f, 0.012f, dark);
+            HollowTube(r, "ScopeObjective", 0f, 0.235f, 0.28f, 0.095f, 0.1f, 0.016f, metal);
+            HollowTube(r, "ScopeObjectiveRing", 0f, 0.235f, 0.33f, 0.105f, 0.025f, 0.014f, dark);
             CZ(r, "ScopeObjectiveLens", new Vector3(0f, 0.235f, 0.335f), 0.086f, 0.01f, lens);
-            CZ(r, "ScopeEyepiece", new Vector3(0f, 0.235f, -0.22f), 0.085f, 0.095f, dark);
-            CZ(r, "ScopeEyepieceRing", new Vector3(0f, 0.235f, -0.272f), 0.092f, 0.022f, accent);
+            HollowTube(r, "ScopeEyepiece", 0f, 0.235f, -0.22f, 0.085f, 0.095f, 0.015f, dark);
+            HollowTube(r, "ScopeEyepieceRing", 0f, 0.235f, -0.272f, 0.092f, 0.022f, 0.014f, accent);
             CZ(r, "ScopeEyeGlass", new Vector3(0f, 0.235f, -0.276f), 0.072f, 0.01f, glass);
-            B(r, "ScopeTurretTop", new Vector3(0f, 0.275f, 0.02f), new Vector3(0.036f, 0.036f, 0.036f), Vector3.zero, dark);
-            B(r, "ScopeTurretTopCap", new Vector3(0f, 0.3f, 0.02f), new Vector3(0.04f, 0.014f, 0.04f), Vector3.zero, accent);
-            CX(r, "ScopeTurretSide", new Vector3(0.045f, 0.235f, 0.02f), 0.036f, 0.036f, dark);
-            CX(r, "ScopeParallax", new Vector3(-0.045f, 0.235f, 0.02f), 0.036f, 0.036f, dark);
+            B(r, "ScopeTurretTop", new Vector3(0f, 0.3f, 0.02f), new Vector3(0.036f, 0.036f, 0.036f), Vector3.zero, dark);
+            B(r, "ScopeTurretTopCap", new Vector3(0f, 0.325f, 0.02f), new Vector3(0.04f, 0.014f, 0.04f), Vector3.zero, accent);
+            CX(r, "ScopeTurretSide", new Vector3(0.065f, 0.235f, 0.02f), 0.036f, 0.036f, dark);
+            CX(r, "ScopeParallax", new Vector3(-0.065f, 0.235f, 0.02f), 0.036f, 0.036f, dark);
             // Подсветка сетки в окуляре.
             B(r, "ReticleCrossH", new Vector3(0f, 0.235f, -0.268f), new Vector3(0.04f, 0.003f, 0.003f), Vector3.zero, reticle);
             B(r, "ReticleCrossV", new Vector3(0f, 0.235f, -0.268f), new Vector3(0.003f, 0.04f, 0.003f), Vector3.zero, reticle);
@@ -1891,6 +1911,16 @@ namespace Lazarus
             go.transform.localScale = Vector3.one * diameter;
             Object.Destroy(go.GetComponent<Collider>());
             go.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+
+        // Полая труба прицела из четырёх тонких стенок: ось X=0 остаётся полностью открытой для взгляда.
+        private static void HollowTube(Transform r, string name, float x, float y, float zCenter, float radius, float length, float wall, Material mat)
+        {
+            float off = radius - wall * 0.5f;
+            B(r, name + "Top", new Vector3(x, y + off, zCenter), new Vector3(radius * 2f, wall, length), Vector3.zero, mat);
+            B(r, name + "Bottom", new Vector3(x, y - off, zCenter), new Vector3(radius * 2f, wall, length), Vector3.zero, mat);
+            B(r, name + "Left", new Vector3(x - off, y, zCenter), new Vector3(wall, radius * 2f, length), Vector3.zero, mat);
+            B(r, name + "Right", new Vector3(x + off, y, zCenter), new Vector3(wall, radius * 2f, length), Vector3.zero, mat);
         }
 
         private static void Line(Transform r, string name, Vector3 a, Vector3 b, float thickness, Material mat)

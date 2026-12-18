@@ -9,8 +9,16 @@ namespace Lazarus
         private static readonly List<ScrapPickup> All = new List<ScrapPickup>();
 
         public int amount = 10;
+        /// <summary>Момент времени, когда лом исчезает (0 — лежит вечно).</summary>
+        [System.NonSerialized] public float despawnAt;
+        public const float DropLifetime = 30f;
 
         public string PromptText => "Взять металлолом +" + amount;
+
+        private void Update()
+        {
+            if (despawnAt > 0f && Time.time >= despawnAt) Destroy(gameObject);
+        }
 
         private void OnEnable()
         {
@@ -54,13 +62,14 @@ namespace Lazarus
             return best;
         }
 
-        public static ScrapPickup Create(Vector3 position, int amount)
+        public static ScrapPickup Create(Vector3 position, int amount, float lifetime = 0f)
         {
             var go = new GameObject("Scrap pile");
             go.transform.position = position;
 
             var pickup = go.AddComponent<ScrapPickup>();
             pickup.amount = Mathf.Max(1, amount);
+            if (lifetime > 0f) pickup.despawnAt = Time.time + lifetime;
 
             Material metal = Game.Materials.GunMetal;
             Material rust = Game.Materials.Colored(new Color(0.45f, 0.27f, 0.16f));

@@ -42,7 +42,7 @@ namespace Lazarus
             if (Keyboard.current == null) return;
 
             Camera view = Game.Player != null ? Game.Player.viewCamera : null;
-            Vector3 eye = view != null ? view.transform.position : transform.position + Vector3.up * 1.62f;
+            Vector3 eye = view != null ? view.transform.position : transform.position + transform.forward * FirstPersonController.EyeForward + Vector3.up * FirstPersonController.EyeHeight;
             Vector3 gaze = view != null ? view.transform.forward : transform.forward;
             Vector3 chest = transform.position + Vector3.up * 1.1f;
 

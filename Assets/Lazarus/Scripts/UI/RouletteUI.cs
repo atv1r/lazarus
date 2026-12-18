@@ -16,9 +16,9 @@ namespace Lazarus
     /// <summary>
     /// Тонкий верхний баннер рулетки кейса и координатор прокрутки.
     /// Сама 3D-рулетка (открытие крышки, вылет и смена оружия, остановка над кейсом,
-    /// 30 секунд на выбор, карта джокера и переезд кейса) живёт в <see cref="LootCase"/>.
+    /// 10 секунд на выбор, карта джокера и переезд кейса) живёт в <see cref="LootCase"/>.
     /// IsOpen блокирует управление игроком только во время прокрутки и сцены джокера;
-    /// на 30-секундной фазе выбора игрок свободно двигается и может забрать оружие.
+    /// на 10-секундной фазе выбора игрок свободно двигается и может забрать оружие.
     /// </summary>
     public class RouletteUI : MonoBehaviour
     {
@@ -157,7 +157,7 @@ namespace Lazarus
             {
                 string rarity = WeaponDatabase.RarityName(prize.rarity).ToUpperInvariant();
                 SetBanner("ВЫПАЛО: [" + rarity + "] " + (prize.def != null ? prize.def.displayName : "—"),
-                    "Забери оружие из кейса за 30 секунд", prize.Color);
+                    "Забери оружие из кейса за 10 секунд", prize.Color);
             }
 
             System.Action callback = onFinished;
@@ -165,7 +165,7 @@ namespace Lazarus
             callback?.Invoke();
         }
 
-        /// <summary>Обновить текст верхнего баннера (используется кейсом для отсчёта 30 секунд и фаз).</summary>
+        /// <summary>Обновить текст верхнего баннера (используется кейсом для отсчёта 10 секунд и фаз).</summary>
         public void SetBanner(string title, string subtitle, Color accent)
         {
             if (root == null) return;
@@ -182,7 +182,7 @@ namespace Lazarus
             if (accentEdge != null) accentEdge.color = accent;
         }
 
-        /// <summary>Снять блокировку управления, оставив баннер с результатом на экране (фаза выбора 30 с).</summary>
+        /// <summary>Снять блокировку управления, оставив баннер с результатом на экране (фаза выбора 10 с).</summary>
         public void ReleaseControl()
         {
             IsOpen = false;

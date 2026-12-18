@@ -42,6 +42,10 @@ namespace Lazarus
         [System.NonSerialized] public float showcaseScale = 1f;
         [System.NonSerialized] public System.Action onCollected;
 
+        /// <summary>Момент времени, когда выброшенное оружие исчезает (0 — лежит вечно).</summary>
+        [System.NonSerialized] public float despawnAt;
+        public const float DropLifetime = 30f;
+
         private Transform model;
         private Vector3 basePosition;
         private float phase;
@@ -99,6 +103,12 @@ namespace Lazarus
 
         private void Update()
         {
+            if (despawnAt > 0f && Time.time >= despawnAt)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
             if (model == null) return;
 
             model.Rotate(Vector3.up, (showcase ? 46f : 58f) * Time.deltaTime, Space.World);
@@ -153,17 +163,19 @@ namespace Lazarus
         }
 
         public static WeaponPickup Create(Vector3 position, WeaponDef definition, bool ammo = false, int amount = 0,
-            string forcedSkin = null)
+            string forcedSkin = null, float lifetime = 0f)
         {
             // Найденное оружие всегда в заводском (стандартном) скине, если скин не задан явно.
             // Скины не выпадают случайно — их покупают у торговца в лагере.
             string skin = ammo || definition == null
                 ? null
                 : (string.IsNullOrEmpty(forcedSkin) ? "standard" : forcedSkin);
-            return CreateInternal(position, definition, ammo, amount, skin);
+            WeaponPickup pickup = CreateInternal(position, definition, ammo, amount, skin);
+            if (lifetime > 0f) pickup.despawnAt = Time.time + lifetime;
+            return pickup;
         }
 
-        /// <summary>Оружие на витрине кейса: парит над кейсом, пока игрок не заберёт его за 30 секунд.</summary>
+        /// <summary>Оружие на витрине кейса: парит над кейсом, пока игрок не заберёт его за 10 секунд.</summary>
         public static WeaponPickup CreateShowcase(Vector3 position, WeaponDef definition, float scaleMultiplier = 1f,
             string forcedSkin = null)
         {
@@ -203,6 +215,7 @@ namespace Lazarus
             pickup.storedMag = Mathf.Max(0, mag);
             pickup.storedReserve = Mathf.Max(0, reserve);
             pickup.storedLevel = Mathf.Clamp(level, 0, 3);
+            pickup.despawnAt = Time.time + DropLifetime;
             return pickup;
         }
 
