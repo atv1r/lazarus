@@ -344,7 +344,7 @@ namespace Lazarus
                 if (col == null || col.isTrigger) continue;
                 if (col.GetComponentInParent<Zombie>() != null) continue;
                 if (col.GetComponentInParent<FirstPersonController>() != null) continue;
-                if (col.GetComponentInParent<WorldTerrain>() != null) continue;
+                if (col.GetComponentInParent<WorldTerrain.TerrainSurface>() != null) continue;
                 // Препятствие только если оно реально встретилось до цели (касание у самой цели не в счёт).
                 if (hit.distance < dist - 0.06f) return false;
             }
@@ -364,7 +364,7 @@ namespace Lazarus
                 if (col == null || col.isTrigger) continue;
                 if (col.GetComponentInParent<Zombie>() != null) continue;
                 if (col.GetComponentInParent<FirstPersonController>() != null) continue;
-                if (col.GetComponentInParent<WorldTerrain>() != null) continue;
+                if (col.GetComponentInParent<WorldTerrain.TerrainSurface>() != null) continue;
                 return true;
             }
             return false;
@@ -551,15 +551,22 @@ namespace Lazarus
             Vector3 dropPos = new Vector3(deathPos.x, deathPos.y + 0.02f, deathPos.z);
             float scoreMult = profile != null ? Mathf.Max(1f, profile.score / 10f) : 1f;
 
+            // Оружие, которым убили именно этого зомби: патроны выпадают строго под него.
+            WeaponDef killer = WeaponController.LastDamageWeapon;
+            if (killer != null && Time.time - WeaponController.LastDamageTime > 2.5f) killer = null;
+            if (killer != null && killer.kind == WeaponKind.Melee) killer = null;
+            bool hasKiller = killer != null;
+
             if (IsBoss)
             {
                 ScrapPickup.Create(dropPos, 30 + round * 4, ScrapPickup.DropLifetime);
                 ScrapPickup.Create(dropPos + new Vector3(0.45f, 0f, 0.25f), 20 + round * 3, ScrapPickup.DropLifetime);
                 for (int i = 0; i < 2; i++)
                 {
-                    WeaponDef def = WeaponDatabase.RandomWeapon();
+                    WeaponDef def = hasKiller ? killer : WeaponDatabase.RandomWeapon();
+                    int amount = Mathf.Max(6, Mathf.RoundToInt(def.ammoPerPickup * Random.Range(0.6f, 1.2f)));
                     WeaponPickup.Create(dropPos + Vector3.up * 0.23f + new Vector3(i * 0.38f, 0f, 0.25f),
-                        def, true, Mathf.Max(10, def.ammoPerPickup), null, WeaponPickup.DropLifetime);
+                        def, true, amount, null, WeaponPickup.DropLifetime);
                 }
                 WeaponPickup.Create(dropPos + Vector3.up * 0.23f + new Vector3(-0.32f, 0f, 0.25f),
                     WeaponDatabase.RandomWeapon(), false, 0, null, WeaponPickup.DropLifetime);
@@ -570,10 +577,25 @@ namespace Lazarus
                 ScrapPickup.Create(dropPos, Mathf.Max(3, Mathf.RoundToInt((4 + round * 2) * scoreMult)),
                     ScrapPickup.DropLifetime);
 
-            if (Random.value < 0.14f)
+            if (hasKiller)
             {
+                // Патроны под оружие убийства; количество случайное, зависит от типа патронов ствола.
+                if (Random.value < 0.32f)
+                {
+                    // Доля от обычного подбора патронов; для дробовиков меньше, для гранатомётов — 1–2 заряда.
+                    int basePickup = Mathf.Max(1, killer.ammoPerPickup);
+                    float frac = Random.Range(0.25f, 0.75f);
+                    if (killer.pellets > 1) frac *= 0.6f;
+                    int amount = Mathf.Clamp(Mathf.RoundToInt(basePickup * frac), 1, basePickup);
+                    if (killer.kind == WeaponKind.Explosive) amount = Mathf.Clamp(amount, 1, 2);
+                    WeaponPickup.Create(dropPos + Vector3.up * 0.23f, killer, true, amount, null, WeaponPickup.DropLifetime);
+                }
+            }
+            else if (Random.value < 0.07f)
+            {
+                // Убийство без огнестрела (наезд, шипы, взрыв): изредка случайные патроны.
                 WeaponDef def = WeaponDatabase.RandomWeapon();
-                WeaponPickup.Create(dropPos + Vector3.up * 0.23f, def, true, Mathf.Max(8, def.ammoPerPickup / 2),
+                WeaponPickup.Create(dropPos + Vector3.up * 0.23f, def, true, Mathf.Max(6, def.ammoPerPickup / 3),
                     null, WeaponPickup.DropLifetime);
             }
 

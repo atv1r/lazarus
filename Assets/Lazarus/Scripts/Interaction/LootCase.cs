@@ -793,19 +793,19 @@ namespace Lazarus
             }
         }
 
-        /// <summary>Смещение первого кейса относительно центра лагеря: между ларьками апгрейдов и гардероба.</summary>
+        /// <summary>Смещение первого кейса относительно центра лагеря: между мастерской модификаций и гардеробом.</summary>
         public static readonly Vector3 CampSpawnOffset = WorldLayout.CampLootCase;
 
         public static void SpawnInitial()
         {
             if (instance != null || Game.World == null) return;
 
-            // Первый кейс всегда ждёт игрока в лагере — между ларьками апгрейдов и гардероба.
+            // Первый кейс всегда ждёт игрока в лагере — между мастерской модификаций и гардеробом.
             Vector3 point = WorldLayout.Camp + CampSpawnOffset;
             point.y = Game.World.Ground(point.x, point.z) + 0.02f;
 
-            // Разворачиваем кейс передней панелью туда же, куда смотрят ларьки.
-            float yaw = WorldLayout.CampTraderStallYaw;
+            // Разворачиваем кейс передней панелью к костру — по дуге между мастерской модификаций и гардеробом.
+            float yaw = WorldLayout.CampLootCaseYaw;
 
             var go = new GameObject("LootCase");
             go.transform.position = point;

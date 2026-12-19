@@ -36,6 +36,7 @@ namespace Lazarus
         [System.NonSerialized] public int storedMag;
         [System.NonSerialized] public int storedReserve;
         [System.NonSerialized] public int storedLevel;
+        [System.NonSerialized] public int[] storedMods;
 
         /// <summary>Оружие на витрине кейса: парит без подставки и покачивания, позицией управляет кейс.</summary>
         [System.NonSerialized] public bool showcase;
@@ -137,7 +138,7 @@ namespace Lazarus
             {
                 // Выброшенное оружие сохраняет реальный боезапас и уровень улучшения:
                 // при подборе патроны не восстанавливаются «из воздуха».
-                if (hasStoredState) Game.Weapons?.Equip(def, skinId, storedMag, storedReserve, storedLevel);
+                if (hasStoredState) Game.Weapons?.Equip(def, skinId, storedMag, storedReserve, storedLevel, storedMods);
                 else Game.Weapons?.Equip(def, skinId);
             }
 
@@ -204,8 +205,9 @@ namespace Lazarus
             Drop(position, definition, skinId, definition.magazine, definition.startReserve, 0);
         }
 
-        /// <summary>Выбросить оружие с реальным состоянием: магазин, запас и уровень улучшения.</summary>
-        public static WeaponPickup Drop(Vector3 position, WeaponDef definition, string skinId, int mag, int reserve, int level)
+        /// <summary>Выбросить оружие с реальным состоянием: магазин, запас, уровень улучшения и модификации.</summary>
+        public static WeaponPickup Drop(Vector3 position, WeaponDef definition, string skinId, int mag, int reserve, int level,
+            int[] mods = null)
         {
             if (definition == null) return null;
             if (string.IsNullOrEmpty(skinId)) skinId = "standard";
@@ -215,6 +217,12 @@ namespace Lazarus
             pickup.storedMag = Mathf.Max(0, mag);
             pickup.storedReserve = Mathf.Max(0, reserve);
             pickup.storedLevel = Mathf.Clamp(level, 0, 3);
+            if (mods != null && mods.Length > 0)
+            {
+                pickup.storedMods = new int[WeaponMods.Count];
+                for (int i = 0; i < pickup.storedMods.Length && i < mods.Length; i++)
+                    pickup.storedMods[i] = Mathf.Clamp(mods[i], 0, WeaponMods.MaxTier);
+            }
             pickup.despawnAt = Time.time + DropLifetime;
             return pickup;
         }

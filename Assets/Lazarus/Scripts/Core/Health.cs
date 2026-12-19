@@ -3,6 +3,9 @@ using UnityEngine;
 
 namespace Lazarus
 {
+    /// <summary>Тип полученного урона — от него зависит, как экран реагирует (кровь или кислота).</summary>
+    public enum DamageKind { Generic, Blood, Acid }
+
     public class Health : MonoBehaviour
     {
         [Header("Боевые параметры")]
@@ -13,21 +16,58 @@ namespace Lazarus
         public float regenDelay = 7f;
         public float regenRate = 6f;
 
+        [Header("Бронежилет (только у игрока)")]
+        public float armor = 0f;
+        public float maxArmor = 100f;
+        /// <summary>Доля урона, которую принимает на себя броня, пока не исчерпана.</summary>
+        public float armorAbsorb = 0.65f;
+
         public event Action<Health, float> OnDamage;
         public event Action<Health> OnDeath;
+        public event Action<Health> OnArmorChanged;
 
         private float lastHitTime = -999f;
 
+        /// <summary>Тип последнего урона и его величина (для HUD: кровь или зелёная слизь).</summary>
+        public DamageKind LastDamageKind { get; private set; } = DamageKind.Blood;
+        public float LastDamageAmount { get; private set; }
+
         public bool IsDead => current <= 0f;
         public float Normalized => max <= 0f ? 0f : Mathf.Clamp01(current / max);
+        public float ArmorNormalized => maxArmor <= 0f ? 0f : Mathf.Clamp01(armor / maxArmor);
+
+        /// <summary>Надеть/обновить бронежилет: броня не складывается, а выставляется по лучшему из надетых.</summary>
+        public void EquipArmor(float value)
+        {
+            armor = Mathf.Clamp(Mathf.Max(armor, value), 0f, maxArmor);
+            OnArmorChanged?.Invoke(this);
+        }
 
         public void Damage(float amount, Health attacker = null)
         {
+            Damage(amount, attacker, DamageKind.Blood);
+        }
+
+        public void Damage(float amount, Health attacker, DamageKind kind)
+        {
             if (IsDead || amount <= 0f) return;
 
-            current = Mathf.Max(0f, current - amount);
+            LastDamageKind = kind;
+            LastDamageAmount = amount;
+
+            float remaining = amount;
+            if (armor > 0f)
+            {
+                // Броня гасит большую часть урона, пока не пробита; остаток уходит в здоровье.
+                float absorbed = Mathf.Min(armor, amount * Mathf.Clamp01(armorAbsorb));
+                armor -= absorbed;
+                remaining -= absorbed;
+                OnArmorChanged?.Invoke(this);
+            }
+
+            current = Mathf.Max(0f, current - remaining);
             lastHitTime = Time.time;
-            OnDamage?.Invoke(this, amount);
+            OnDamage?.Invoke(this, remaining);
 
             if (current <= 0f) OnDeath?.Invoke(this);
         }

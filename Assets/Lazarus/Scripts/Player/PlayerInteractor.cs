@@ -25,7 +25,7 @@ namespace Lazarus
 
         private void Update()
         {
-            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || ClothingUI.IsOpen)
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || ClothingUI.IsOpen || WeaponModShopUI.IsOpen)
             {
                 Game.Hud?.ClearPrompt();
                 WeaponPickup.SetFocus(null);
@@ -33,7 +33,7 @@ namespace Lazarus
             }
             if (RvController.PlayerSeated) return;
             if (WorkbenchUI.ClosedFrame == Time.frameCount || RvUpgradeUI.ClosedFrame == Time.frameCount ||
-                ClothingUI.ClosedFrame == Time.frameCount) return;
+                ClothingUI.ClosedFrame == Time.frameCount || WeaponModShopUI.ClosedFrame == Time.frameCount) return;
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 Game.Hud?.ClearPrompt();

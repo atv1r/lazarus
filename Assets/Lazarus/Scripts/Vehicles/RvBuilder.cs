@@ -364,8 +364,9 @@ namespace Lazarus
             for (int i = 0; i < 3; i++)
             {
                 Material bottleMat = i == 0 ? towelBlue : (i == 1 ? terracotta : white);
-                Cyl(w, body, "ToiletBottle", new Vector3(0.6f + i * 0.16f, 2.24f, -4.94f), new Vector3(0.075f, 0.09f, 0.075f), bottleMat, false);
-                Cyl(w, body, "ToiletBottleCap", new Vector3(0.6f + i * 0.16f, 2.34f, -4.94f), new Vector3(0.035f, 0.03f, 0.035f), frame, false);
+                // Полка: верх 2.1375. Флакон стоит на полке (низ 2.1375), крышка — на горлышке флакона.
+                Cyl(w, body, "ToiletBottle", new Vector3(0.6f + i * 0.16f, 2.1825f, -4.94f), new Vector3(0.075f, 0.09f, 0.075f), bottleMat, false);
+                Cyl(w, body, "ToiletBottleCap", new Vector3(0.6f + i * 0.16f, 2.2425f, -4.94f), new Vector3(0.035f, 0.03f, 0.035f), frame, false);
             }
             Box(w, body, "ToiletVent", new Vector3(0.96f, 3.90f, -4.31f), new Vector3(0.34f, 0.12f, 0.34f), white, false);
             AddRoomLight(w, body, "ToiletLight", new Vector3(0.92f, 3.80f, -4.2f), new Color(1f, 0.88f, 0.68f), 0.9f, 4.2f);
@@ -676,7 +677,8 @@ namespace Lazarus
             // Декор: картина, часы, растение на полке.
             Box(w, body, "WallArt", new Vector3(-1.635f, 2.25f, -2.1f), new Vector3(0.03f, 0.54f, 0.72f), stripeDark, false);
             Box(w, body, "WallArtInner", new Vector3(-1.612f, 2.25f, -2.1f), new Vector3(0.02f, 0.42f, 0.6f), innerAccent, false);
-            Cyl(w, body, "WallClock", new Vector3(0.2f, 3.0f, -5.02f), new Vector3(0.34f, 0.02f, 0.34f), white, false,
+            // Часы висят на внутренней поверхности задней стены (z = -5.04).
+            Cyl(w, body, "WallClock", new Vector3(0.2f, 3.0f, -5.03f), new Vector3(0.34f, 0.02f, 0.34f), white, false,
                 new Vector3(90f, 0f, 0f));
             // Передний светильник полностью под правой панелью потолка (x >= 0.05), не над проёмом люка.
             Box(w, body, "CeilingLightLivingFront", new Vector3(0.85f, CeilY - 0.06f, -0.5f), new Vector3(0.9f, 0.05f, 0.22f), lampWarm, false);

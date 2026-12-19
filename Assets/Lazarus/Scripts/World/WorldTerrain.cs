@@ -9,6 +9,9 @@ namespace Lazarus
     /// </summary>
     public class WorldTerrain : MonoBehaviour
     {
+        /// <summary>Маркер именно меш-террейна: по нему RV и зомби отличают рельеф от коллайдеров зданий.</summary>
+        public class TerrainSurface : MonoBehaviour { }
+
         public float MaxHeight { get; private set; }
         public float WorldSize { get; private set; }
 
@@ -72,6 +75,7 @@ namespace Lazarus
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = Game.Materials.Terrain;
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            go.AddComponent<TerrainSurface>();
             go.isStatic = true;
         }
 

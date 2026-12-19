@@ -13,8 +13,10 @@ namespace Lazarus
             public int reserve;
             public int level;
             public string skinId;
+            /// <summary>Уровни (0..7) каждой категории модификаций из третьего ларька.</summary>
+            public int[] mods = new int[WeaponMods.Count];
 
-            public Slot(WeaponDef definition, int magazine, int ammo, string skin = null)
+            public Slot(WeaponDef definition, int magazine, int ammo, string skin = null, int[] installedMods = null)
             {
                 def = definition;
                 mag = magazine;
@@ -22,11 +24,64 @@ namespace Lazarus
                 level = 0;
                 // По умолчанию всё оружие использует заводской скин; остальные скины покупаются у торговца.
                 skinId = !string.IsNullOrEmpty(skin) ? skin : "standard";
+                if (installedMods != null)
+                {
+                    for (int i = 0; i < mods.Length && i < installedMods.Length; i++)
+                        mods[i] = Mathf.Clamp(installedMods[i], 0, WeaponMods.MaxTierFor(def, (ModCategory)i));
+                }
             }
 
-            public float DamageMultiplier => 1f + 0.25f * level;
-            public float ReloadMultiplier => 1f - 0.12f * level;
-            public float SpreadMultiplier => 1f - 0.1f * level;
+            public int ModLevel(ModCategory category) => mods[(int)category];
+
+            public int[] ModsSnapshot()
+            {
+                var copy = new int[mods.Length];
+                System.Array.Copy(mods, copy, mods.Length);
+                return copy;
+            }
+
+            /// <summary>Предмет, установленный в категории (уровень 0 — заводская деталь без бонусов).</summary>
+            public WeaponModTier Mod(ModCategory category)
+            {
+                int lvl = ModLevel(category);
+                return lvl <= 0 ? WeaponMods.Neutral : WeaponMods.GetTier(def, category, lvl);
+            }
+
+            public float WorkbenchDamageMultiplier => 1f + 0.25f * level;
+            /// <summary>Итоговый множитель урона: верстак + дуло/ствол + возможный штраф глушителя.</summary>
+            public float DamageMultiplier => WorkbenchDamageMultiplier * Mod(ModCategory.Muzzle).damageMul * Mod(ModCategory.Suppressor).damageMul;
+            public float ReloadMultiplier => Mathf.Max(0.25f, (1f - 0.12f * level)
+                * Mod(ModCategory.Reload).reloadMul * Mod(ModCategory.Magazine).reloadMul * Mod(ModCategory.Stock).reloadMul);
+            public float SpreadMultiplier => Mathf.Max(0.15f, (1f - 0.1f * level)
+                * Mod(ModCategory.Suppressor).spreadMul * Mod(ModCategory.Stock).spreadMul * Mod(ModCategory.Optic).spreadMul
+                * Mod(ModCategory.Muzzle).spreadMul * Mod(ModCategory.Trigger).spreadMul * Mod(ModCategory.Reload).spreadMul);
+            public float RecoilMultiplier => Mathf.Max(0.2f, Mod(ModCategory.Stock).recoilMul * Mod(ModCategory.Suppressor).recoilMul
+                * Mod(ModCategory.Muzzle).recoilMul * Mod(ModCategory.Trigger).recoilMul * Mod(ModCategory.Magazine).recoilMul);
+            public float FlashMultiplier => Mathf.Max(0.08f, Mod(ModCategory.Suppressor).flashMul);
+            public float RangeMultiplier => Mod(ModCategory.Muzzle).rangeMul * Mod(ModCategory.Suppressor).rangeMul;
+            /// <summary>Скорострельность: УСМ сокращает интервал между выстрелами.</summary>
+            public float FireInterval(WeaponDef definition)
+            {
+                if (definition == null) return 0.2f;
+                return Mathf.Max(0.035f, definition.fireInterval * Mod(ModCategory.Trigger).fireRateMul);
+            }
+
+            public int EffectiveMagazine(WeaponDef definition)
+            {
+                if (definition == null || definition.kind == WeaponKind.Melee) return 0;
+                float bonus = 1f + Mod(ModCategory.Magazine).capacityBonus;
+                return Mathf.Max(1, Mathf.CeilToInt(definition.magazine * bonus));
+            }
+
+            public float EffectiveAdsFov(float baseFov)
+            {
+                return Mathf.Max(10f, baseFov - Mod(ModCategory.Optic).adsFovDelta);
+            }
+
+            public float EffectiveAdsSensitivity(float baseSensitivity)
+            {
+                return baseSensitivity * Mod(ModCategory.Optic).sensMul * Mod(ModCategory.Stock).sensMul;
+            }
         }
 
         public Transform cameraTransform;
@@ -48,7 +103,24 @@ namespace Lazarus
         private float viewModelAdsDistance = 0.2f;
         private float viewModelAdsFov = 60f;
         private float viewModelAdsSensitivity = 0.75f;
-        private bool viewModelHideInAds; // сильная оптика: в ADS модель убирается, сетку рисует HUD
+        private bool viewModelScoped; // сильная оптика: в ADS модель приспускается, сетку рисует HUD
+
+        /// <summary>Оружие, которым последний раз был ранен/убит зомби (для дропа патронов под него).</summary>
+        public static WeaponDef LastDamageWeapon { get; private set; }
+        public static float LastDamageTime { get; private set; } = -999f;
+
+        /// <summary>Урон не от оружия игрока (наезд RV, шипы, кислота) — дроп патронов будет случайным.</summary>
+        public static void MarkNonWeaponDamage()
+        {
+            LastDamageWeapon = null;
+            LastDamageTime = Time.time;
+        }
+
+        private static void RememberKillingWeapon(WeaponDef def)
+        {
+            LastDamageWeapon = def;
+            LastDamageTime = Time.time;
+        }
 
         private float aimBlend;
         private float aimTarget;
@@ -102,7 +174,7 @@ namespace Lazarus
             UpdateMeleeSwing();
 
             if (keyboard == null || mouse == null || cameraTransform == null) return;
-            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || ClothingUI.IsOpen || seated) return;
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || ClothingUI.IsOpen || WeaponModShopUI.IsOpen || seated) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (player != null && player.health != null && player.health.IsDead) return;
 
@@ -138,7 +210,7 @@ namespace Lazarus
             WeaponDef def = CurrentDef;
             bool allowed = mouse != null && def != null && WeaponModelFactory.CanAim(def) && !reloading &&
                            !meleeSwinging && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen &&
-                           !RvUpgradeUI.IsOpen && !ClothingUI.IsOpen && !RvController.PlayerSeated &&
+                           !RvUpgradeUI.IsOpen && !ClothingUI.IsOpen && !WeaponModShopUI.IsOpen && !RvController.PlayerSeated &&
                            Cursor.lockState == CursorLockMode.Locked &&
                            (player == null || player.health == null || !player.health.IsDead);
             aimTarget = allowed && mouse.rightButton.isPressed ? 1f : 0f;
@@ -154,8 +226,20 @@ namespace Lazarus
             aimBlend = Mathf.MoveTowards(aimBlend, aimTarget, dt * 6.5f);
 
             WeaponDef def = CurrentDef;
+            Slot curSlot = Current;
             bool canAim = WeaponModelFactory.CanAim(def);
             float ads = canAim ? Mathf.SmoothStep(0f, 1f, aimBlend) : 0f;
+
+            // Оптика из ларька модификаций усиливает приближение и точность сетки.
+            float adsFov = viewModelAdsFov;
+            float adsSensitivity = viewModelAdsSensitivity;
+            if (def != null && curSlot != null)
+            {
+                adsFov = curSlot.EffectiveAdsFov(WeaponModelFactory.AdsFov(def.id));
+                adsSensitivity = curSlot.EffectiveAdsSensitivity(WeaponModelFactory.AdsSensitivity(def.id));
+            }
+            bool scopedNow = canAim && (WeaponModelFactory.IsScoped(def.id) || adsFov <= 42f);
+            viewModelScoped = scopedNow;
 
             float swayScale = 1f - ads * 0.86f;
             float swayY = Mathf.Sin(Time.time * 1.7f) * 0.004f * swayScale;
@@ -163,15 +247,16 @@ namespace Lazarus
             float breathY = Mathf.Sin(Time.time * 1.25f) * 0.0018f * ads;
 
             // Прицеливание: прицельная линия оружия (x = 0) выводится точно в центр камеры.
-            // Дистанция подобрана так, чтобы ствол был впереди камеры и не перекрывал обзор;
-            // лёгкое опускание корпуса в ADS освобождает нижнюю часть экрана.
-            Vector3 adsPosition = new Vector3(0f, -viewModelSightHeight * viewModelScale, viewModelAdsDistance);
-            if (viewModelHideInAds)
+            // Модель всегда остаётся видимой: у оптики приспускаем её чуть ниже центра,
+            // чтобы труба прицела была видна, но не загораживала точку попадания и обзор.
+            float adsY = -viewModelSightHeight * viewModelScale;
+            float adsZ = viewModelAdsDistance;
+            if (scopedNow)
             {
-                // Оптика с сильным приближением (FOV 20–42°): модель перед камерой раздувается
-                // и перекрывает центр. В ADS плавно опускаем и уменьшаем её, показывая прицельную сетку HUD.
-                adsPosition = new Vector3(0f, -0.34f, 0.34f);
+                adsY -= 0.085f;
+                adsZ += 0.045f;
             }
+            Vector3 adsPosition = new Vector3(0f, adsY, adsZ);
             Vector3 position = Vector3.Lerp(viewModelBasePosition, adsPosition, ads);
             Quaternion rotation = Quaternion.Slerp(viewModelBaseRotation, Quaternion.identity, ads);
 
@@ -219,26 +304,19 @@ namespace Lazarus
 
             viewModelRoot.localPosition = position;
             viewModelRoot.localRotation = rotation;
-            if (viewModelHideInAds)
-            {
-                float hide = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.85f, aimBlend));
-                viewModelRoot.localScale = Vector3.one * Mathf.Lerp(1f, 0.001f, hide);
-            }
-            else
-            {
-                viewModelRoot.localScale = Vector3.one;
-            }
+            viewModelRoot.localScale = Vector3.one;
 
             if (player != null)
             {
-                player.aimSensitivity = Mathf.Lerp(1f, viewModelAdsSensitivity, ads);
+                player.aimSensitivity = Mathf.Lerp(1f, adsSensitivity, ads);
                 if (player.viewCamera != null && !player.CinematicActive)
                 {
-                    float targetFov = Mathf.Lerp(BaseFov, viewModelAdsFov, ads);
+                    float targetFov = Mathf.Lerp(BaseFov, adsFov, ads);
                     player.viewCamera.fieldOfView = Mathf.Lerp(player.viewCamera.fieldOfView, targetFov, 1f - Mathf.Exp(-14f * dt));
                 }
             }
-            Game.Hud?.SetAiming(ads, def != null ? def.id : null);
+            int opticLevel = curSlot != null ? curSlot.ModLevel(ModCategory.Optic) : 0;
+            Game.Hud?.SetAiming(ads, def != null ? def.id : null, opticLevel, adsFov);
         }
 
         private void UpdateMeleeSwing()
@@ -265,7 +343,7 @@ namespace Lazarus
             bool hitZombie = false;
 
             if (Physics.Raycast(origin, forward, out RaycastHit hit, def.range))
-                hitZombie = ApplyDamage(hit, def, slot.level);
+                hitZombie = ApplyDamage(hit, def, slot);
 
             if (!hitZombie)
             {
@@ -274,7 +352,7 @@ namespace Lazarus
                 foreach (var candidate in hits)
                 {
                     if (candidate.collider == null || candidate.collider.transform.IsChildOf(transform)) continue;
-                    if (ApplyDamage(candidate, def, slot.level))
+                    if (ApplyDamage(candidate, def, slot))
                     {
                         hitZombie = true;
                         break;
@@ -304,7 +382,7 @@ namespace Lazarus
             }
 
             Vector3 dropPos = transform.position + transform.forward * 1.3f;
-            WeaponPickup.Drop(dropPos, slot.def, slot.skinId, slot.mag, slot.reserve, slot.level);
+            WeaponPickup.Drop(dropPos, slot.def, slot.skinId, slot.mag, slot.reserve, slot.level, slot.ModsSnapshot());
 
             slots[active] = null;
             reloading = false;
@@ -431,7 +509,7 @@ namespace Lazarus
         {
             Slot slot = Current;
             if (slot == null) return;
-            nextFire = Time.time + def.fireInterval;
+            nextFire = Time.time + slot.FireInterval(def);
 
             Vector3 origin = cameraTransform.position;
             Vector3 forward = cameraTransform.forward;
@@ -454,38 +532,45 @@ namespace Lazarus
 
             slot.mag--;
 
-            // В прицеливании разброс заметно ниже.
-            float aimSpread = Mathf.Lerp(1f, 0.55f, aimBlend);
+            // Дальность, разброс и отдача зависят от установленных модификаций.
+            float effectiveRange = def.range * slot.RangeMultiplier;
+            float aimSpread = Mathf.Lerp(1f, 0.42f, aimBlend);
             float spread = Mathf.Max(0f, def.spread * slot.SpreadMultiplier * aimSpread);
-            float tracerWidth = def.pellets > 1 ? 0.024f : (def.id == "crossbow" ? 0.045f : (def.piercing ? 0.06f : 0.03f));
-            float tracerSpeed = def.id == "crossbow" ? 150f : 320f;
+            bool plasma = def.id == "plasma";
+            bool railgun = def.id == "railgun";
+            bool explosive = def.kind == WeaponKind.Explosive;
+            float tracerWidth = def.pellets > 1 ? 0.018f : (def.id == "crossbow" ? 0.045f : (def.piercing ? 0.06f : 0.03f));
+            float tracerSpeed = def.id == "crossbow" ? 150f : (explosive ? 170f : (railgun || plasma ? 420f : 330f));
+            Color tracerColor = def.id == "crossbow"
+                ? new Color(0.75f, 0.95f, 0.55f)
+                : (plasma || railgun ? new Color(0.4f, 0.9f, 1f) : (explosive ? new Color(1f, 0.58f, 0.22f) : new Color(1f, 0.86f, 0.5f)));
 
             for (int pellet = 0; pellet < def.pellets; pellet++)
             {
                 Vector2 rnd = Random.insideUnitCircle * spread;
                 Vector3 dir = (forward + cameraTransform.right * rnd.x + cameraTransform.up * rnd.y).normalized;
 
-                if (def.kind == WeaponKind.Explosive)
+                if (explosive)
                 {
-                    Vector3 point = origin + dir * def.range;
-                    if (Physics.Raycast(origin, dir, out RaycastHit grenadeHit, def.range))
+                    Vector3 point = origin + dir * effectiveRange;
+                    if (Physics.Raycast(origin, dir, out RaycastHit grenadeHit, effectiveRange))
                     {
                         point = grenadeHit.point;
-                        ApplyDamage(grenadeHit, def, slot.level);
+                        ApplyDamage(grenadeHit, def, slot, grenadeHit.distance, effectiveRange);
                     }
 
-                    Detonate(point, def.damage, slot.level, def.explosionRadius);
-                    Effects.Tracer(muzzle, point, new Color(1f, 0.55f, 0.2f), 170f, 0.06f);
+                    // Прямое попадание ракеты/гранаты взрывает цель с полным уроном, затем — осколки по радиусу.
+                    Detonate(point, def, slot, def.explosionRadius);
+                    Effects.Tracer(muzzle, point, tracerColor, tracerSpeed, 0.07f);
                     Effects.Explosion(point);
                 }
                 else if (def.piercing)
                 {
                     // Рельсотрон и плазменная винтовка пробивают всех врагов на линии огня.
-                    bool plasma = def.id == "plasma";
-                    RaycastHit[] hits = Physics.RaycastAll(origin, dir, def.range);
+                    RaycastHit[] hits = Physics.RaycastAll(origin, dir, effectiveRange);
                     System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
-                    Vector3 end = origin + dir * def.range;
+                    Vector3 end = origin + dir * effectiveRange;
                     Vector3 impactPoint = end;
                     Vector3 impactNormal = -dir;
                     bool wallImpact = false;
@@ -498,7 +583,7 @@ namespace Lazarus
                         if (zombie != null)
                         {
                             if (alreadyHit.Add(zombie))
-                                ApplyDamage(hit, def, slot.level);
+                                ApplyDamage(hit, def, slot, hit.distance, effectiveRange);
                         }
                         else
                         {
@@ -515,38 +600,99 @@ namespace Lazarus
                     Effects.Beam(muzzle, end, plasma ? new Color(0.55f, 0.95f, 1f) : beamColor,
                         plasma ? 0.055f : 0.085f, 0.4f);
                     if (wallImpact) Effects.Impact(impactPoint, impactNormal, beamColor);
-                    if (plasma) Effects.Explosion(impactPoint + impactNormal * 0.05f);
+                    if (plasma) Effects.Explosion(impactPoint + impactNormal * 0.05f, true);
                 }
                 else
                 {
-                    Vector3 end = origin + dir * def.range;
-                    if (Physics.Raycast(origin, dir, out RaycastHit hit, def.range))
+                    Vector3 end = origin + dir * effectiveRange;
+                    if (Physics.Raycast(origin, dir, out RaycastHit hit, effectiveRange))
                     {
                         end = hit.point;
-                        ApplyDamage(hit, def, slot.level);
+                        ApplyDamage(hit, def, slot, hit.distance, effectiveRange);
                     }
 
-                    Color tracerColor = def.id == "crossbow"
-                        ? new Color(0.75f, 0.95f, 0.55f)
-                        : new Color(1f, 0.86f, 0.5f);
                     Effects.Tracer(muzzle, end, tracerColor, tracerSpeed, tracerWidth);
                 }
             }
 
-            Color flashColor = def.id == "railgun" || def.id == "plasma"
+            // Гильзы вылетают из окна выбрасывателя только у подходящего огнестрела.
+            if (EjectsCasings(def.id)) EjectCasing(def, slot);
+
+            Color flashColor = plasma || railgun
                 ? new Color(0.35f, 0.85f, 1f)
-                : (def.kind == WeaponKind.Explosive ? new Color(1f, 0.55f, 0.2f) : new Color(1f, 0.8f, 0.42f));
-            float flashSize = FlashSize(def.id);
-            Effects.Muzzle(muzzle, cameraTransform.rotation, flashColor, flashSize);
+                : (explosive ? new Color(1f, 0.55f, 0.2f) : new Color(1f, 0.8f, 0.42f));
+            float flashSize = FlashSize(def.id) * slot.FlashMultiplier;
+            if (flashSize > 0.04f)
+                Effects.Muzzle(muzzle, cameraTransform.rotation, flashColor, flashSize);
 
             float recoil = def.automatic ? 0.42f + def.damage * 0.01f : 0.85f + def.damage * 0.009f;
             if (def.pellets > 1) recoil *= 1.5f;
-            recoil *= Mathf.Lerp(1f, 0.72f, aimBlend);
+            recoil *= slot.RecoilMultiplier;
+            recoil *= Mathf.Lerp(1f, 0.65f, aimBlend);
             player?.AddRecoil(recoil);
-            kick = Mathf.Min(1.7f, kick + (def.damage > 60 ? 1.1f : def.automatic ? 0.42f : 0.75f));
-            crossKick = Mathf.Min(14f, 7f + def.spread * 90f);
+            float kickAdd = (def.damage > 60 ? 1.1f : def.automatic ? 0.42f : 0.75f) * Mathf.Lerp(1f, slot.RecoilMultiplier, 0.75f);
+            kick = Mathf.Min(1.7f, kick + kickAdd);
+            crossKick = Mathf.Min(14f, (7f + def.spread * 90f) * Mathf.Lerp(1f, slot.RecoilMultiplier, 0.6f));
 
             if (slot.mag <= 0) StartReload();
+        }
+
+        /// <summary>У каких стволов есть настоящие гильзы (дробовые/пистолетные/винтовочные), а не болты/снаряды/энергия.</summary>
+        private static bool EjectsCasings(string id)
+        {
+            switch (id)
+            {
+                case "pistol":
+                case "m1911":
+                case "revolver":
+                case "glock18":
+                case "deagle":
+                case "sawedoff":
+                case "mac10":
+                case "smg":
+                case "mp5":
+                case "uzi":
+                case "ump45":
+                case "p90":
+                case "shotgun":
+                case "benelli":
+                case "spas":
+                case "aa12":
+                case "ak":
+                case "m4":
+                case "scar":
+                case "asval":
+                case "m1carbine":
+                case "sks":
+                case "winchester":
+                case "sniper":
+                case "barrett":
+                case "lmg":
+                case "minigun":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void EjectCasing(WeaponDef def, Slot slot)
+        {
+            Transform eject = weaponModelRoot != null ? weaponModelRoot.Find("Eject") : null;
+            Vector3 pos = eject != null
+                ? eject.position
+                : cameraTransform.TransformPoint(new Vector3(0.2f, -0.12f, 0.36f));
+
+            bool shell = def.category == "shotgun" || def.id == "sawedoff";
+            bool bigRifle = def.category == "sniper" || def.category == "lmg" || def.id == "barrett" || def.id == "minigun";
+            float length = shell ? 0.055f : (bigRifle ? 0.046f : 0.03f);
+            float radius = shell ? 0.017f : (bigRifle ? 0.014f : 0.011f);
+            Color color = shell ? new Color(0.66f, 0.13f, 0.09f) : new Color(0.86f, 0.66f, 0.25f);
+
+            Vector3 vel = cameraTransform.right * Random.Range(1.5f, 2.6f)
+                        + cameraTransform.up * Random.Range(0.9f, 1.8f)
+                        - cameraTransform.forward * Random.Range(0.1f, 0.65f);
+            if (def.id == "revolver" || def.id == "sawedoff") vel *= 0.85f;
+            Effects.Casing(pos, vel, radius, length, color, 3.8f);
         }
 
         private static float FlashSize(string id)
@@ -590,11 +736,16 @@ namespace Lazarus
             }
         }
 
-        private static bool ApplyDamage(RaycastHit hit, WeaponDef def, int level)
+        private static bool ApplyDamage(RaycastHit hit, WeaponDef def, Slot slot, float distance = 0f, float effectiveRange = 0f)
         {
             Zombie zombie = hit.collider.GetComponentInParent<Zombie>();
             bool headshot = hit.collider.name == "Head";
-            int damage = Mathf.Max(1, Mathf.RoundToInt(def.damage * (1f + 0.25f * level) * (headshot ? 2f : 1f)));
+            float mult = slot != null ? slot.DamageMultiplier : 1f;
+            float range = effectiveRange > 0.01f ? effectiveRange : def.range * (slot != null ? slot.RangeMultiplier : 1f);
+            float t = range > 0.01f ? Mathf.Clamp01(distance / range) : 0f;
+            // Реалистичное падение урона к концу дистанции: дробь теряет энергию быстрее пули.
+            float falloff = def.kind == WeaponKind.Melee ? 1f : Mathf.Lerp(1f, def.pellets > 1 ? 0.55f : 0.82f, t * t);
+            int damage = Mathf.Max(1, Mathf.RoundToInt(def.damage * mult * falloff * (headshot ? 2f : 1f)));
 
             if (zombie != null && zombie.health != null && !zombie.health.IsDead)
             {
@@ -610,6 +761,7 @@ namespace Lazarus
                 }
                 zombie.RegisterHit(hit.point, -hit.normal, def.kind == WeaponKind.Melee ? 1.25f : Mathf.Clamp(def.damage / 28f, 0.6f, 2.2f), damage, headshot);
                 Game.AddCoins(10); // монеты за каждое попадание по зомби
+                RememberKillingWeapon(def); // зомби умрёт внутри Damage и запомнит, из чего его убили
                 zombie.health.Damage(damage);
                 Effects.DamageNumber(hit.point, damage, headshot);
                 Game.Hud?.HitMarker(headshot);
@@ -620,22 +772,25 @@ namespace Lazarus
             return false;
         }
 
-        private static void Detonate(Vector3 point, int damage, int level, float radius)
+        private static void Detonate(Vector3 point, WeaponDef def, Slot slot, float radius)
         {
+            float mult = slot != null ? slot.DamageMultiplier : 1f;
+            float r = Mathf.Max(0.5f, radius);
             var affected = new HashSet<Zombie>();
-            Collider[] hits = Physics.OverlapSphere(point, radius);
+            Collider[] hits = Physics.OverlapSphere(point, r);
             foreach (var hit in hits)
             {
                 Zombie zombie = hit.GetComponentInParent<Zombie>();
                 if (zombie == null || zombie.health == null || zombie.health.IsDead || !affected.Add(zombie)) continue;
 
                 float distance = Vector3.Distance(zombie.transform.position + Vector3.up, point);
-                float falloff = 1f - Mathf.Clamp01(distance / radius);
-                int dealt = Mathf.RoundToInt(damage * (1f + 0.25f * level) * Mathf.Lerp(0.35f, 1f, falloff));
+                float falloff = 1f - Mathf.Clamp01(distance / r);
+                int dealt = Mathf.RoundToInt(def.damage * mult * Mathf.Lerp(0.3f, 1f, falloff));
                 dealt = Mathf.Max(1, Mathf.RoundToInt(dealt * zombie.ArmorFactor(false)));
                 zombie.RegisterHit(zombie.transform.position + Vector3.up * 1.1f,
                     (zombie.transform.position + Vector3.up * 0.9f - point).normalized, 2.2f, dealt, false);
                 Game.AddCoins(10); // монеты за попадание взрывом
+                RememberKillingWeapon(def);
                 zombie.health.Damage(dealt);
                 Effects.DamageNumber(zombie.transform.position + Vector3.up * 1.6f, dealt, false);
                 Game.Hud?.HitMarker(false);
@@ -646,7 +801,8 @@ namespace Lazarus
         {
             Slot slot = Current;
             if (slot == null || slot.def.kind == WeaponKind.Melee || reloading) return;
-            if (slot.mag >= slot.def.magazine || slot.reserve <= 0) return;
+            int capacity = slot.EffectiveMagazine(slot.def);
+            if (slot.mag >= capacity || slot.reserve <= 0) return;
 
             reloading = true;
             reloadEnd = Time.time + slot.def.reloadTime * slot.ReloadMultiplier;
@@ -659,7 +815,8 @@ namespace Lazarus
             reloading = false;
             if (slot == null) return;
 
-            int need = slot.def.magazine - slot.mag;
+            int capacity = slot.EffectiveMagazine(slot.def);
+            int need = capacity - slot.mag;
             int take = Mathf.Min(need, slot.reserve);
             slot.mag += take;
             slot.reserve -= take;
@@ -683,11 +840,20 @@ namespace Lazarus
         /// </summary>
         public void Equip(WeaponDef def, string skinId, int mag, int reserve, int level)
         {
+            Equip(def, skinId, mag, reserve, level, null);
+        }
+
+        public void Equip(WeaponDef def, string skinId, int mag, int reserve, int level, int[] installedMods)
+        {
             if (def == null) return;
             if (string.IsNullOrEmpty(skinId)) skinId = "standard";
-            mag = Mathf.Clamp(mag, 0, def.magazine);
             reserve = Mathf.Max(0, reserve);
             level = Mathf.Clamp(level, 0, 3);
+
+            int[] mods = installedMods != null ? installedMods : new int[WeaponMods.Count];
+            Slot probe = new Slot(def, 0, 0, skinId, mods);
+            int capacity = def.kind == WeaponKind.Melee ? 0 : probe.EffectiveMagazine(def);
+            mag = capacity > 0 ? Mathf.Clamp(mag, 0, capacity) : 0;
 
             for (int i = 0; i < slots.Length; i++)
             {
@@ -698,10 +864,13 @@ namespace Lazarus
                     {
                         // Только перекладываем имеющиеся патроны: общий пул = было + подобрано.
                         int pool = same.mag + same.reserve + mag + reserve;
-                        same.mag = Mathf.Min(def.magazine, same.mag + mag);
+                        int sameCapacity = same.EffectiveMagazine(def);
+                        same.mag = Mathf.Min(sameCapacity, same.mag + mag);
                         same.reserve = Mathf.Max(0, pool - same.mag);
                     }
                     same.level = Mathf.Max(same.level, level);
+                    for (int m = 0; m < same.mods.Length && m < mods.Length; m++)
+                        same.mods[m] = Mathf.Max(same.mods[m], Mathf.Clamp(mods[m], 0, WeaponMods.MaxTierFor(def, (ModCategory)m)));
                     Select(i);
                     return;
                 }
@@ -713,7 +882,8 @@ namespace Lazarus
 
             if (empty >= 0)
             {
-                slots[empty] = new Slot(def, mag, reserve, skinId) { level = level };
+                Slot fresh = new Slot(def, mag, reserve, skinId, mods) { level = level };
+                slots[empty] = fresh;
                 Select(empty);
             }
             else
@@ -721,13 +891,91 @@ namespace Lazarus
                 Slot old = slots[active];
                 if (old != null && old.def.id != "machete")
                     WeaponPickup.Drop(transform.position + transform.forward * 1.5f, old.def, old.skinId,
-                        old.mag, old.reserve, old.level);
+                        old.mag, old.reserve, old.level, old.ModsSnapshot());
 
-                slots[active] = new Slot(def, mag, reserve, skinId) { level = level };
+                Slot fresh = new Slot(def, mag, reserve, skinId, mods) { level = level };
+                slots[active] = fresh;
                 Select(active);
             }
 
             Game.Message("Найдено: [" + WeaponDatabase.RarityName(def.rarity) + "] " + def.displayName);
+        }
+
+        /// <summary>
+        /// Установить/улучшить модификацию на текущем оружии в ларьке модификаций.
+        /// Стоимость берётся из каталога WeaponMods, уровень волны ограничивает редкость.
+        /// </summary>
+        public bool TryInstallMod(ModCategory category, out string message)
+        {
+            Slot slot = Current;
+            if (slot == null)
+            {
+                message = "В руках нет оружия — возьмите ствол, который хотите улучшить.";
+                return false;
+            }
+            if (slot.def.kind == WeaponKind.Melee)
+            {
+                message = "Холодному оружию («" + slot.def.displayName + "») модификации не нужны.";
+                return false;
+            }
+
+            int cap = WeaponMods.MaxTierFor(slot.def, category);
+            if (cap <= 0)
+            {
+                message = WeaponMods.Get(category).title + " не подходит для «" + slot.def.displayName + "» — выбери другой тип модификации.";
+                return false;
+            }
+
+            int current = slot.ModLevel(category);
+            if (current >= cap)
+            {
+                message = WeaponMods.Get(category).title + " для «" + slot.def.displayName + "»: достигнут максимум " + cap + " ур.";
+                return false;
+            }
+
+            WeaponModTier next = WeaponMods.GetTier(slot.def, category, current + 1);
+            if (next == null)
+            {
+                message = "Модификация недоступна.";
+                return false;
+            }
+
+            WeaponMods.PriceFor(slot.def, next, out int priceCoins, out int priceScrap);
+
+            int wave = Game.Waves != null ? Game.Waves.roundNumber : 1;
+            if (wave < next.minWave)
+            {
+                message = next.name + " появится с " + next.minWave + "-й волны (сейчас " + wave + "-я).";
+                return false;
+            }
+            if (Game.Coins < priceCoins)
+            {
+                message = "Не хватает монет: нужно " + priceCoins + ", есть " + Game.Coins +
+                          (slot.def.rarity == Rarity.Legendary ? " (легендарное оружие дороже в модернизации)" : "");
+                return false;
+            }
+            if (Game.Scrap < priceScrap)
+            {
+                message = "Не хватает металлолома: нужно " + priceScrap + ", есть " + Game.Scrap + ".";
+                return false;
+            }
+
+            Game.Coins -= priceCoins;
+            Game.Scrap -= priceScrap;
+            int oldCapacity = slot.EffectiveMagazine(slot.def);
+            slot.mods[(int)category] = current + 1;
+            int newCapacity = slot.EffectiveMagazine(slot.def);
+            // Увеличенный магазин сразу докидывает разницу в патронах, если они есть в запасе.
+            if (newCapacity > oldCapacity && slot.reserve > 0)
+            {
+                int bonus = Mathf.Min(newCapacity - oldCapacity, slot.reserve);
+                slot.mag += bonus;
+                slot.reserve -= bonus;
+            }
+            message = "Установлено: " + next.name + " (" + (current + 1) + "/" + cap + ") — " + next.effect.Replace("\n", " · ");
+            // Сразу пересобираем модель в руках, чтобы на оружии появилась купленная деталь.
+            BuildViewModel();
+            return true;
         }
 
         public void AddAmmo(WeaponDef def, int amount)
@@ -802,8 +1050,9 @@ namespace Lazarus
             }
 
             Game.Scrap -= cost;
-            slot.reserve += slot.def.magazine;
-            message = "Изготовлено патронов: +" + slot.def.magazine + " · " + slot.def.displayName;
+            int craftAmount = Mathf.Max(1, slot.EffectiveMagazine(slot.def));
+            slot.reserve += craftAmount;
+            message = "Изготовлено патронов: +" + craftAmount + " · " + slot.def.displayName;
             return true;
         }
 
@@ -816,7 +1065,8 @@ namespace Lazarus
 
             WeaponDef def = CurrentDef;
             Slot slot = Current;
-            weaponModelRoot = WeaponModelFactory.Build(def, viewModelRoot, Game.Materials, slot != null ? slot.skinId : null);
+            weaponModelRoot = WeaponModelFactory.Build(def, viewModelRoot, Game.Materials, slot != null ? slot.skinId : null,
+                slot != null ? slot.mods : null);
             muzzlePoint = weaponModelRoot.Find("Muzzle");
 
             float scale;
@@ -852,11 +1102,10 @@ namespace Lazarus
             }
 
             viewModelScale = scale;
-            viewModelSightHeight = WeaponModelFactory.SightHeight(def.id);
+            viewModelSightHeight = WeaponModelFactory.EffectiveSightHeight(def.id, slot != null ? slot.mods : null);
             viewModelAdsDistance = WeaponModelFactory.AdsDistance(def.id);
             viewModelAdsFov = WeaponModelFactory.AdsFov(def.id);
             viewModelAdsSensitivity = WeaponModelFactory.AdsSensitivity(def.id);
-            viewModelHideInAds = WeaponModelFactory.IsScoped(def.id) || viewModelAdsFov <= 42f;
 
             weaponModelRoot.localPosition = Vector3.zero;
             weaponModelRoot.localRotation = Quaternion.identity;

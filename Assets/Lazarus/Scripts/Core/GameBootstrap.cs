@@ -22,6 +22,7 @@ namespace Lazarus
         public static RvController Rv;
         public static RvUpgradeUI RvUi;
         public static ClothingUI Clothing;
+        public static WeaponModShopUI ModShop;
         public static System.Random Rng;
         public static int Kills;
         public static int Score;
@@ -97,6 +98,8 @@ namespace Lazarus
             Game.Roulette = gameObject.AddComponent<RouletteUI>();
             Game.RvUi = gameObject.AddComponent<RvUpgradeUI>();
             Game.Clothing = gameObject.AddComponent<ClothingUI>();
+            Game.ModShop = gameObject.AddComponent<WeaponModShopUI>();
+            ArmorShop.Reset();
             GameStats.Attach(gameObject);
 
             Game.Player = FirstPersonController.Create(Game.World.SpawnPoint, worldSize * 0.5f - 20f, WorldLayout.SpawnYaw);
@@ -119,8 +122,9 @@ namespace Lazarus
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame &&
                 !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !RvUpgradeUI.IsOpen && !ClothingUI.IsOpen &&
+                !WeaponModShopUI.IsOpen &&
                 WorkbenchUI.ClosedFrame != Time.frameCount && RvUpgradeUI.ClosedFrame != Time.frameCount &&
-                ClothingUI.ClosedFrame != Time.frameCount)
+                ClothingUI.ClosedFrame != Time.frameCount && WeaponModShopUI.ClosedFrame != Time.frameCount)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;

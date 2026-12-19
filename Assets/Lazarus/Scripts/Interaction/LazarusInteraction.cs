@@ -183,6 +183,30 @@ namespace Lazarus
         }
     }
 
+    /// <summary>Мастерская модификаций и бронежилетов в третьем ларьке лагеря.</summary>
+    public class ModShopStation : MonoBehaviour, IInteractable
+    {
+        public string Prompt => "Оружейник: модификации и бронежилеты";
+        public Vector3 InteractPosition => transform.position + Vector3.up * 1.15f;
+        public float InteractRange => 2.2f;
+
+        private void OnEnable()
+        {
+            InteractableRegistry.Register(this);
+        }
+
+        private void OnDisable()
+        {
+            InteractableRegistry.Unregister(this);
+        }
+
+        public void Interact()
+        {
+            if (Game.ModShop != null) Game.ModShop.Open();
+            else Game.Message("Мастерская модификаций пока закрыта.");
+        }
+    }
+
     /// <summary>Совместимость со старым именем: точка взаимодействия торговца в лагере.</summary>
     public class WorkbenchStation : MonoBehaviour, IInteractable
     {

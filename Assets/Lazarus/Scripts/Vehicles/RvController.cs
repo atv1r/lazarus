@@ -251,7 +251,7 @@ namespace Lazarus
 
         private void UpdateDriving(float dt, Keyboard keyboard)
         {
-            bool driver = DriverSeated && !RvUpgradeUI.IsOpen && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !ClothingUI.IsOpen;
+            bool driver = DriverSeated && !RvUpgradeUI.IsOpen && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !ClothingUI.IsOpen && !WeaponModShopUI.IsOpen;
 
             float throttle = 0f;
             float steerInput = 0f;
@@ -350,7 +350,7 @@ namespace Lazarus
                 if (col == null || col.isTrigger) continue;
                 if (col.transform.IsChildOf(transform)) continue;
                 if (col.GetComponentInParent<RvController>() == this) continue;
-                if (col.GetComponentInParent<WorldTerrain>() != null) continue;
+                if (col.GetComponentInParent<WorldTerrain.TerrainSurface>() != null) continue;
                 if (col.GetComponentInParent<Zombie>() != null) continue;
                 if (col.GetComponentInParent<FirstPersonController>() != null) continue;
                 if (col.GetComponentInParent<LootCase>() != null) continue;
@@ -449,7 +449,7 @@ namespace Lazarus
             if (chainsawVisual == null || !chainsawVisual.gameObject.activeSelf) return;
 
             // Пила молотит постоянно, пока водитель за рулём (и на месте, и на ходу).
-            bool running = DriverSeated && !RvUpgradeUI.IsOpen && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !ClothingUI.IsOpen;
+            bool running = DriverSeated && !RvUpgradeUI.IsOpen && !WorkbenchUI.IsOpen && !RouletteUI.IsOpen && !ClothingUI.IsOpen && !WeaponModShopUI.IsOpen;
             if (!running)
             {
                 if (chainsawBar != null) chainsawBar.localRotation = Quaternion.identity;
@@ -566,6 +566,7 @@ namespace Lazarus
 
                         Vector3 knockDir = (dir + Vector3.up * 0.12f).normalized;
                         z.RegisterHit(hitPoint, knockDir, Mathf.Clamp(absSpeed / 5.5f, 0.8f, 2.6f), dmg, false);
+                        WeaponController.MarkNonWeaponDamage();
                         z.health.Damage(dmg);
                         Effects.Impact(hitPoint, -knockDir, new Color(0.75f, 0.1f, 0.08f));
                         Effects.BloodSpray(hitPoint, knockDir, 1.15f, 8, true);
@@ -587,6 +588,7 @@ namespace Lazarus
                         sawCooldown[id] = now;
                         int dmg = 22;
                         z.RegisterHit(hitPoint, (forward + Vector3.up * 0.1f).normalized, 1.5f, dmg, false);
+                        WeaponController.MarkNonWeaponDamage();
                         z.health.Damage(dmg);
                         Effects.BloodSpray(hitPoint, forward, 1.3f, 10, true);
                         Effects.Impact(hitPoint, -forward, new Color(0.75f, 0.1f, 0.08f));

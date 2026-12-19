@@ -16,7 +16,13 @@ namespace Lazarus
 
         public static CampNpc Create(WorldGenerator w, Transform parent, Vector3 localPos, float yaw)
         {
-            var root = new GameObject("TraderNpc").transform;
+            return Create(w, parent, localPos, yaw, false);
+        }
+
+        /// <summary>gunsmith = true — оружейный мастер из третьего ларька (кожаный фартук, очки, тёмная кепка).</summary>
+        public static CampNpc Create(WorldGenerator w, Transform parent, Vector3 localPos, float yaw, bool gunsmith)
+        {
+            var root = new GameObject(gunsmith ? "GunsmithNpc" : "TraderNpc").transform;
             root.SetParent(parent, false);
             root.localPosition = localPos;
             root.localRotation = Quaternion.Euler(0f, yaw, 0f);
@@ -45,6 +51,22 @@ namespace Lazarus
             Material teeth = M.Colored(new Color(0.88f, 0.85f, 0.76f));
             Material brass = M.Brass;
             Material glasses = M.Colored(new Color(0.08f, 0.09f, 0.1f));
+
+            if (gunsmith)
+            {
+                // Оружейник: тёмная кожаная куртка, промасленный фартук, стальные очки-лупы, серая кепка.
+                jacket = M.Colored(new Color(0.24f, 0.2f, 0.15f));
+                jacketDark = M.Colored(new Color(0.15f, 0.12f, 0.09f));
+                shirt = M.Colored(new Color(0.42f, 0.44f, 0.38f));
+                apron = M.Colored(new Color(0.2f, 0.19f, 0.17f));
+                apronDark = M.Colored(new Color(0.11f, 0.1f, 0.09f));
+                pants = M.Colored(new Color(0.17f, 0.18f, 0.16f));
+                pantsDark = M.Colored(new Color(0.11f, 0.12f, 0.1f));
+                hair = M.Colored(new Color(0.36f, 0.34f, 0.31f));
+                cap = M.Colored(new Color(0.24f, 0.23f, 0.21f));
+                capDark = M.Colored(new Color(0.15f, 0.14f, 0.13f));
+                glasses = M.Colored(new Color(0.42f, 0.55f, 0.62f));
+            }
 
             // ---------- РќРѕРіРё: Р±РѕС‚РёРЅРєРё, Р±СЂСЋРєРё, РЅР°РєРѕР»РµРЅРЅРёРєРё ----------
             for (int side = -1; side <= 1; side += 2)

@@ -255,8 +255,9 @@ namespace Lazarus
             {
                 health.OnDamage += (h, amount) =>
                 {
-                    Game.Hud?.DamageFlash();
-                    Game.Message("−" + Mathf.RoundToInt(amount) + " HP");
+                    DamageKind kind = h != null ? h.LastDamageKind : DamageKind.Blood;
+                    Game.Hud?.DamageFlash(kind);
+                    Game.Message((kind == DamageKind.Acid ? "Кислота: −" : "−") + Mathf.RoundToInt(amount) + " HP");
                 };
                 health.OnDeath += h => Game.Hud?.Message("ТЫ МЁРТВ. Перезапусти сцену: Ctrl+P (стоп → старт).");
             }
@@ -276,7 +277,7 @@ namespace Lazarus
             var mouse = Mouse.current;
             if (keyboard == null || mouse == null || controller == null) return;
             if (!controlEnabled) return;
-            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || ClothingUI.IsOpen || RvController.PlayerSeated) return;
+            if (WorkbenchUI.IsOpen || RouletteUI.IsOpen || RvUpgradeUI.IsOpen || ClothingUI.IsOpen || WeaponModShopUI.IsOpen || RvController.PlayerSeated) return;
 
             if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
             {

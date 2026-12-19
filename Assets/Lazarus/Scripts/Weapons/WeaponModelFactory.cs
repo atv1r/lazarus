@@ -8,7 +8,7 @@ namespace Lazarus
     /// </summary>
     public static class WeaponModelFactory
     {
-        public static Transform Build(WeaponDef def, Transform parent, MaterialLibrary m, string skinId = null)
+        public static Transform Build(WeaponDef def, Transform parent, MaterialLibrary m, string skinId = null, int[] mods = null)
         {
             var root = new GameObject("WeaponModel").transform;
             root.SetParent(parent, false);
@@ -81,9 +81,12 @@ namespace Lazarus
                     break;
             }
 
+            // Купленные в мастерской детали: видны прямо на модели оружия.
+            float muzzleExt = BuildAttachments(root, def, mods, metal, dark, poly, accent, lens, glass, dotRed, brass);
+
             var muzzle = new GameObject("Muzzle");
             muzzle.transform.SetParent(root, false);
-            muzzle.transform.localPosition = new Vector3(0f, MuzzleHeight(def.id), MuzzleDistance(def.id));
+            muzzle.transform.localPosition = new Vector3(0f, MuzzleHeight(def.id), MuzzleDistance(def.id) + muzzleExt);
             var eject = new GameObject("Eject");
             eject.transform.SetParent(root, false);
             eject.transform.localPosition = new Vector3(0.055f, 0.085f, 0.02f);
@@ -1849,6 +1852,151 @@ namespace Lazarus
             CZ(bar, "GuideBarBolt", new Vector3(0f, 0f, 0.52f), 0.05f, 0.045f, brass);
             CZ(bar, "GuideBarBolt2", new Vector3(0f, 0f, 0.22f), 0.035f, 0.045f, brass);
             CZ(bar, "Tensioner", new Vector3(0.02f, 0.0f, 0.14f), 0.025f, 0.045f, accent);
+        }
+
+        // ------------------------------------------------------------------
+        //  Модификации на модели оружия
+        // ------------------------------------------------------------------
+
+        private static float OpticCenterY(string id, int tier)
+        {
+            float baseH = SightHeight(id);
+            if (tier <= 0) return baseH;
+            if (tier <= 2) return baseH + 0.022f;
+            return baseH + 0.05f + 0.004f * Mathf.Min(tier, 8);
+        }
+
+        /// <summary>Высота прицельной линии с учётом установленной оптики (для точного ADS).</summary>
+        public static float EffectiveSightHeight(string id, int[] mods)
+        {
+            int optic = mods != null && mods.Length > (int)ModCategory.Optic ? mods[(int)ModCategory.Optic] : 0;
+            return OpticCenterY(id, optic);
+        }
+
+        private static float BuildAttachments(Transform r, WeaponDef def, int[] mods, Material metal, Material dark,
+            Material poly, Material accent, Material lens, Material glass, Material dotRed, Material brass)
+        {
+            if (mods == null || def == null || def.kind == WeaponKind.Melee) return 0f;
+
+            float my = MuzzleHeight(def.id);
+            float mz = MuzzleDistance(def.id);
+            float ext = 0f;
+            bool compact = IsCompact(def.id);
+            bool huge = IsHuge(def.id);
+            int max = WeaponMods.MaxTier;
+
+            // --- Дуло: удлинение ствола и дульный тормоз ---
+            int tMuzzle = mods.Length > (int)ModCategory.Muzzle ? Mathf.Clamp(mods[(int)ModCategory.Muzzle], 0, max) : 0;
+            if (tMuzzle > 0)
+            {
+                float len = 0.07f + 0.018f * tMuzzle;
+                float dia = 0.055f + 0.0035f * tMuzzle;
+                CZ(r, "ModBarrel", new Vector3(0f, my, mz + len * 0.45f), dia * 0.72f, len * 1.15f, metal);
+                CZ(r, "ModMuzzleBrake", new Vector3(0f, my, mz + len + 0.025f), dia, 0.07f + 0.005f * tMuzzle, dark);
+                for (int i = 0; i < 3; i++)
+                    B(r, "ModBrakePort" + i, new Vector3(0f, my, mz + len + 0.004f + i * 0.028f),
+                        new Vector3(dia * 1.35f, 0.013f, 0.013f), Vector3.zero, accent);
+                ext = len + 0.05f;
+            }
+
+            // --- Глушитель: заметная труба на дуле, с кольцами и вентиляцией у старших моделей ---
+            int tSupp = mods.Length > (int)ModCategory.Suppressor ? Mathf.Clamp(mods[(int)ModCategory.Suppressor], 0, max) : 0;
+            if (tSupp > 0)
+            {
+                float len = 0.17f + 0.03f * tSupp;
+                float dia = 0.058f + 0.0035f * tSupp;
+                float z0 = mz + ext - 0.01f;
+                CZ(r, "ModSuppressor", new Vector3(0f, my, z0 + len * 0.5f), dia, len, dark);
+                CZ(r, "ModSuppRing", new Vector3(0f, my, z0 + 0.014f), dia + 0.008f, 0.024f, accent);
+                CZ(r, "ModSuppCap", new Vector3(0f, my, z0 + len - 0.012f), dia * 0.72f, 0.03f, metal);
+                if (tSupp >= 5)
+                {
+                    for (int i = 0; i < 3; i++)
+                        CZ(r, "ModSuppVent" + i, new Vector3(0f, my, z0 + len * (0.28f + 0.17f * i)), dia + 0.005f, 0.012f, metal);
+                }
+                ext += len;
+            }
+
+            // --- Оптика: от мини-коллиматора до длинной трубы с линзами ---
+            int tOptic = mods.Length > (int)ModCategory.Optic ? Mathf.Clamp(mods[(int)ModCategory.Optic], 0, max) : 0;
+            if (tOptic > 0)
+            {
+                float oy = OpticCenterY(def.id, tOptic);
+                float oz = def.category == "pistol" ? 0.05f : (def.category == "smg" ? 0.07f : 0.1f);
+                if (tOptic <= 2)
+                {
+                    if (IsScoped(def.id))
+                    {
+                        // На оружии с заводской оптикой младшие прицелы — яркая волоконная мушка у дула.
+                        float fy = SightHeight(def.id) - 0.03f;
+                        float fz = mz - 0.14f;
+                        B(r, "ModFiberBase", new Vector3(0f, fy, fz), new Vector3(0.034f, 0.024f, 0.06f), Vector3.zero, dark);
+                        S(r, "ModFiberDot", new Vector3(0f, fy + 0.016f, fz), 0.017f, dotRed);
+                    }
+                    else
+                    {
+                        float rad = 0.03f + 0.006f * tOptic;
+                        B(r, "ModDotBase", new Vector3(0f, oy - rad - 0.012f, oz), new Vector3(0.06f, 0.024f, 0.1f), Vector3.zero, dark);
+                        HollowTube(r, "ModDotTube", 0f, oy, oz, rad, 0.085f, 0.009f, dark);
+                        S(r, "ModDotLens", new Vector3(0f, oy, oz + 0.045f), rad * 1.35f, glass);
+                        S(r, "ModDotReticle", new Vector3(0f, oy, oz + 0.048f), 0.012f, dotRed);
+                    }
+                }
+                else
+                {
+                    float rad = 0.042f + 0.0035f * Mathf.Min(tOptic, 9);
+                    float len = 0.17f + 0.018f * tOptic;
+                    HollowTube(r, "ModScopeTube", 0f, oy, oz, rad, len, 0.012f, dark);
+                    CZ(r, "ModScopeObjective", new Vector3(0f, oy, oz + len * 0.5f), rad * 2.35f, 0.035f, metal);
+                    CZ(r, "ModScopeEyepiece", new Vector3(0f, oy, oz - len * 0.5f), rad * 2.0f, 0.03f, metal);
+                    S(r, "ModScopeLensFront", new Vector3(0f, oy, oz + len * 0.5f + 0.012f), rad * 1.85f, lens);
+                    S(r, "ModScopeLensBack", new Vector3(0f, oy, oz - len * 0.5f - 0.012f), rad * 1.6f, glass);
+                    CY(r, "ModScopeTurret", new Vector3(0f, oy + rad + 0.012f, oz), 0.034f, 0.05f, accent);
+                    B(r, "ModScopeMountFront", new Vector3(0f, oy - rad - 0.025f, oz + len * 0.28f), new Vector3(0.045f, 0.06f, 0.045f), Vector3.zero, dark);
+                    B(r, "ModScopeMountRear", new Vector3(0f, oy - rad - 0.025f, oz - len * 0.28f), new Vector3(0.045f, 0.06f, 0.045f), Vector3.zero, dark);
+                    if (tOptic >= 8)
+                        CZ(r, "ModScopeSunshade", new Vector3(0f, oy, oz + len * 0.5f + 0.07f), rad * 2.25f, 0.09f, dark);
+                }
+            }
+
+            // --- Магазин: короб больше и заметнее с каждым уровнем ---
+            int tMag = mods.Length > (int)ModCategory.Magazine ? Mathf.Clamp(mods[(int)ModCategory.Magazine], 0, max) : 0;
+            if (tMag > 0)
+            {
+                float len = 0.09f + 0.013f * tMag;
+                float depth = 0.085f + 0.006f * tMag;
+                float mzPos = compact ? 0.0f : 0.05f;
+                B(r, "ModMagazine", new Vector3(0f, -0.02f - len * 0.5f, mzPos),
+                    new Vector3(0.055f + 0.003f * tMag, len, depth + 0.018f * tMag), Vector3.zero, dark);
+                B(r, "ModMagBase", new Vector3(0f, -0.02f - len, mzPos),
+                    new Vector3(0.062f + 0.003f * tMag, 0.022f, depth + 0.018f * tMag + 0.014f), Vector3.zero, accent);
+            }
+
+            // --- Приклад: накладка, затыльник и гребень ---
+            int tStock = mods.Length > (int)ModCategory.Stock ? Mathf.Clamp(mods[(int)ModCategory.Stock], 0, max) : 0;
+            if (tStock > 0)
+            {
+                float zRear = compact ? -0.16f : (huge ? -0.5f : -0.34f);
+                float len = 0.14f + 0.022f * tStock;
+                float h = 0.13f + 0.01f * tStock;
+                B(r, "ModStock", new Vector3(0f, 0.015f, zRear - len * 0.5f),
+                    new Vector3(0.072f + 0.004f * tStock, h, len), Vector3.zero, poly);
+                B(r, "ModStockPad", new Vector3(0f, 0.008f, zRear - len - 0.012f),
+                    new Vector3(0.084f + 0.004f * tStock, h + 0.035f, 0.032f), Vector3.zero, dark);
+                B(r, "ModStockComb", new Vector3(0f, 0.015f + h * 0.5f + 0.02f, zRear - len * 0.5f),
+                    new Vector3(0.058f, 0.04f + 0.004f * tStock, len * 0.62f), Vector3.zero, accent);
+            }
+
+            // --- УСМ: латунная ось и утолщённый спусковой механизм ---
+            int tTrigger = mods.Length > (int)ModCategory.Trigger ? Mathf.Clamp(mods[(int)ModCategory.Trigger], 0, max) : 0;
+            if (tTrigger > 0)
+            {
+                B(r, "ModTrigger", new Vector3(0f, -0.02f, -0.02f),
+                    new Vector3(0.06f + 0.002f * tTrigger, 0.035f, 0.06f + 0.004f * tTrigger), Vector3.zero, accent);
+                S(r, "ModTriggerPin", new Vector3(0.036f, 0.012f, -0.02f), 0.022f + 0.0015f * tTrigger, brass);
+            }
+
+            return ext;
         }
 
         // ------------------------------------------------------------------

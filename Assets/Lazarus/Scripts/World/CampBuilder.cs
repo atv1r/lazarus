@@ -78,7 +78,8 @@ namespace Lazarus
             restGo.AddComponent<RestSpot>();
 
             TraderStall(w, camp, WorldLayout.CampTraderStall, WorldLayout.CampTraderStallYaw);
-            ClothingStall(w, camp, WorldLayout.CampClothingStall, WorldLayout.CampTraderStallYaw);
+            ClothingStall(w, camp, WorldLayout.CampClothingStall, WorldLayout.CampClothingStallYaw);
+            ModStall(w, camp, WorldLayout.CampModStall, WorldLayout.CampModStallYaw);
             WorkbenchProps(w, camp, new Vector3(5.1f, 0f, 2.7f), 14f);
 
             // Флаг лагеря.
@@ -564,6 +565,310 @@ namespace Lazarus
             stationGo.transform.SetParent(stall, false);
             stationGo.transform.localPosition = new Vector3(0f, 0f, 1.18f);
             stationGo.AddComponent<ClothingStation>();
+        }
+
+        /// <summary>
+        /// Третий ларек — мастерская модификаций и бронежилетов. Тёмная сталь, янтарный навес,
+        /// вывеска с шестерёнкой и скрещёнными ключами, на полках — прицелы, глушители, магазины,
+        /// приклады и дульные тормоза, на стойке — три бронежилета. За прилавком — оружейник.
+        /// </summary>
+        private static void ModStall(WorldGenerator w, Transform parent, Vector3 localPos, float yaw)
+        {
+            MaterialLibrary M = w.M;
+            Material body = M.Colored(new Color(0.22f, 0.23f, 0.25f));
+            Material bodyDark = M.Colored(new Color(0.14f, 0.15f, 0.17f));
+            Material bodyWarm = M.Colored(new Color(0.3f, 0.24f, 0.17f));
+            Material steel = M.Colored(new Color(0.45f, 0.47f, 0.5f));
+            Material steelDark = M.Colored(new Color(0.27f, 0.28f, 0.3f));
+            Material amber = M.Colored(new Color(0.86f, 0.56f, 0.14f));
+            Material amberDark = M.Colored(new Color(0.55f, 0.34f, 0.08f));
+            Material cream = M.Colored(new Color(0.88f, 0.83f, 0.7f));
+            Material lens = M.Colored(new Color(0.36f, 0.62f, 0.72f));
+            Material lensRed = M.Colored(new Color(0.75f, 0.22f, 0.16f));
+            Material vestLight = M.Colored(new Color(0.56f, 0.5f, 0.36f));
+            Material vestMid = M.Colored(new Color(0.28f, 0.33f, 0.24f));
+            Material vestHeavy = M.Colored(new Color(0.18f, 0.19f, 0.21f));
+            Material brass = M.Brass;
+
+            var stall = new GameObject("ModStall").transform;
+            stall.SetParent(parent, false);
+            stall.localPosition = localPos;
+            stall.localRotation = Quaternion.Euler(0f, yaw, 0f);
+
+            // ---------- Прилавок ----------
+            w.Prim("CounterBody", new Vector3(0f, 0.5f, 0.55f), new Vector3(3.6f, 1.0f, 0.6f), body, stall, true);
+            for (int i = 0; i < 6; i++)
+            {
+                float x = -1.45f + i * 0.58f;
+                w.Prim("CounterPanel" + i, new Vector3(x, 0.5f, 0.858f), new Vector3(0.54f, 0.9f, 0.04f),
+                    i % 2 == 0 ? bodyDark : bodyWarm, stall, false);
+                // Заклёпки по углам панелей.
+                w.Shape(PrimitiveType.Sphere, "RivetA" + i, new Vector3(x - 0.22f, 0.9f, 0.885f), Vector3.one * 0.035f, brass, stall, false);
+                w.Shape(PrimitiveType.Sphere, "RivetB" + i, new Vector3(x + 0.22f, 0.9f, 0.885f), Vector3.one * 0.035f, brass, stall, false);
+                w.Shape(PrimitiveType.Sphere, "RivetC" + i, new Vector3(x - 0.22f, 0.12f, 0.885f), Vector3.one * 0.035f, brass, stall, false);
+                w.Shape(PrimitiveType.Sphere, "RivetD" + i, new Vector3(x + 0.22f, 0.12f, 0.885f), Vector3.one * 0.035f, brass, stall, false);
+            }
+            w.Prim("CounterTop", new Vector3(0f, 1.05f, 0.55f), new Vector3(3.9f, 0.1f, 0.92f), steel, stall, false);
+            w.Prim("CounterTopEdge", new Vector3(0f, 1.0f, 1.02f), new Vector3(3.94f, 0.07f, 0.07f), amber, stall, false);
+            w.Prim("CounterKick", new Vector3(0f, 0.07f, 0.89f), new Vector3(3.72f, 0.14f, 0.05f), steelDark, stall, false);
+
+            // ---------- Задняя стенка-перфопанель, боковины, стойки ----------
+            w.Prim("BackWall", new Vector3(0f, 1.18f, -0.95f), new Vector3(3.8f, 2.36f, 0.1f), bodyDark, stall, true);
+            w.Prim("Pegboard", new Vector3(0f, 1.55f, -0.885f), new Vector3(3.5f, 1.5f, 0.04f), bodyWarm, stall, false);
+            for (int ix = 0; ix < 12; ix++)
+            {
+                for (int iy = 0; iy < 5; iy++)
+                {
+                    w.Prim("PegHole" + ix + "_" + iy, new Vector3(-1.54f + ix * 0.28f, 0.9f + iy * 0.3f, -0.862f),
+                        new Vector3(0.035f, 0.035f, 0.012f), bodyDark, stall, false);
+                }
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 1.86f;
+                w.Prim("SideWall", new Vector3(x, 1.18f, -0.05f), new Vector3(0.08f, 2.36f, 1.85f), body, stall, false);
+                w.Prim("SidePanelLow", new Vector3(x, 0.55f, 0.05f), new Vector3(0.12f, 1.0f, 1.7f), bodyDark, stall, false);
+                w.Prim("FrontPost", new Vector3(side * 1.86f, 1.28f, 0.88f), new Vector3(0.11f, 2.56f, 0.11f), steelDark, stall, false);
+                w.Prim("FrontPostBase", new Vector3(side * 1.86f, 0.42f, 0.88f), new Vector3(0.2f, 0.84f, 0.2f), body, stall, false);
+                w.Prim("FrontPostCap", new Vector3(side * 1.86f, 2.56f, 0.88f), new Vector3(0.17f, 0.08f, 0.17f), amber, stall, false);
+                w.PrimEuler("PostBrace", new Vector3(side * 1.76f, 2.28f, 0.58f), new Vector3(0.07f, 0.82f, 0.07f),
+                    new Vector3(-46f, 0f, 0f), steelDark, stall, false);
+            }
+
+            // ---------- Навес в янтарно-графитовую полоску ----------
+            var roof = new GameObject("Awning").transform;
+            roof.SetParent(stall, false);
+            roof.localPosition = new Vector3(0f, 2.62f, 0.02f);
+            roof.localRotation = Quaternion.Euler(11f, 0f, 0f);
+            w.Prim("RoofDeck", new Vector3(0f, 0f, 0f), new Vector3(4.32f, 0.08f, 2.7f), steelDark, roof, false);
+            const int stripes = 12;
+            float stripeW = 4.3f / stripes;
+            for (int i = 0; i < stripes; i++)
+            {
+                float x = -2.15f + stripeW * (i + 0.5f);
+                Material mat = i % 2 == 0 ? amber : bodyDark;
+                w.Prim("AwningStripe" + i, new Vector3(x, 0.06f, 0f), new Vector3(stripeW, 0.025f, 2.72f), mat, roof, false);
+                w.Prim("AwningValance" + i, new Vector3(x, -0.12f + (i % 2 == 0 ? 0f : 0.03f), 1.37f),
+                    new Vector3(stripeW, 0.26f, 0.035f), mat, roof, false);
+                w.Prim("AwningValanceTip" + i, new Vector3(x, -0.28f, 1.37f), new Vector3(stripeW * 0.55f, 0.08f, 0.035f), mat, roof, false);
+            }
+            w.Prim("RoofRidge", new Vector3(0f, 0.12f, -1.3f), new Vector3(4.4f, 0.12f, 0.16f), steelDark, roof, false);
+
+            // ---------- Вывеска: шестерёнка и скрещённые ключ с отвёрткой ----------
+            w.Prim("SignBoard", new Vector3(0f, 2.14f, 0.93f), new Vector3(2.7f, 0.52f, 0.07f), bodyDark, stall, false);
+            w.Prim("SignPanel", new Vector3(0f, 2.14f, 0.97f), new Vector3(2.54f, 0.4f, 0.03f), amber, stall, false);
+            w.Prim("SignTrimT", new Vector3(0f, 2.42f, 0.965f), new Vector3(2.76f, 0.05f, 0.09f), brass, stall, false);
+            w.Prim("SignTrimB", new Vector3(0f, 1.86f, 0.965f), new Vector3(2.76f, 0.05f, 0.09f), brass, stall, false);
+
+            // Шестерёнка слева на вывеске.
+            w.ShapeEuler(PrimitiveType.Cylinder, "SignGearBody", new Vector3(-0.82f, 2.14f, 0.995f), new Vector3(0.34f, 0.022f, 0.34f),
+                new Vector3(90f, 0f, 0f), bodyDark, stall, false);
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * 45f * Mathf.Deg2Rad;
+                w.Prim("SignGearTooth" + i, new Vector3(-0.82f + Mathf.Cos(a) * 0.19f, 2.14f + Mathf.Sin(a) * 0.19f, 0.995f),
+                    new Vector3(0.08f, 0.08f, 0.045f), bodyDark, stall, false);
+            }
+            w.ShapeEuler(PrimitiveType.Cylinder, "SignGearHole", new Vector3(-0.82f, 2.14f, 1.0f), new Vector3(0.12f, 0.028f, 0.12f),
+                new Vector3(90f, 0f, 0f), amber, stall, false);
+
+            // Скрещённые гаечный ключ и отвёртка справа.
+            w.PrimEuler("SignWrenchShaft", new Vector3(0.6f, 2.13f, 0.995f), new Vector3(0.07f, 0.34f, 0.03f), new Vector3(0f, 0f, -32f), bodyDark, stall, false);
+            w.PrimEuler("SignWrenchJaw", new Vector3(0.69f, 2.26f, 0.995f), new Vector3(0.17f, 0.09f, 0.03f), new Vector3(0f, 0f, -32f), bodyDark, stall, false);
+            w.PrimEuler("SignDriverShaft", new Vector3(0.68f, 2.13f, 0.995f), new Vector3(0.035f, 0.3f, 0.03f), new Vector3(0f, 0f, 32f), bodyDark, stall, false);
+            w.PrimEuler("SignDriverGrip", new Vector3(0.52f, 2.2f, 0.995f), new Vector3(0.085f, 0.16f, 0.035f), new Vector3(0f, 0f, 32f), steel, stall, false);
+            // Три «модификации» по центру: прицел, глушитель и магазин.
+            w.ShapeEuler(PrimitiveType.Cylinder, "SignScope", new Vector3(-0.18f, 2.14f, 0.995f), new Vector3(0.12f, 0.14f, 0.12f),
+                new Vector3(0f, 0f, 90f), bodyDark, stall, false);
+            w.ShapeEuler(PrimitiveType.Cylinder, "SignScopeLens", new Vector3(-0.04f, 2.14f, 0.995f), new Vector3(0.1f, 0.012f, 0.1f),
+                new Vector3(0f, 0f, 90f), lens, stall, false);
+            w.ShapeEuler(PrimitiveType.Cylinder, "SignMuzzle", new Vector3(0.17f, 2.14f, 0.995f), new Vector3(0.085f, 0.1f, 0.085f),
+                new Vector3(0f, 0f, 90f), bodyDark, stall, false);
+            w.Prim("SignMag", new Vector3(0.33f, 2.14f, 0.995f), new Vector3(0.07f, 0.18f, 0.03f), bodyDark, stall, false);
+
+            // ---------- Полки с модификациями на задней стенке ----------
+            for (int shelf = 0; shelf < 2; shelf++)
+            {
+                float y = 1.36f + shelf * 0.56f;
+                w.Prim("Shelf" + shelf, new Vector3(0f, y, -0.76f), new Vector3(3.5f, 0.06f, 0.3f), steelDark, stall, false);
+                w.Prim("ShelfLip" + shelf, new Vector3(0f, y + 0.05f, -0.61f), new Vector3(3.5f, 0.035f, 0.04f), amber, stall, false);
+            }
+
+            // Верхняя полка: прицелы разных видов (коллиматоры, оптические трубы, красная точка).
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -1.42f + i * 0.72f;
+                float y = 1.39f;
+                if (i == 0)
+                {
+                    // Коллиматор: корпус + линза.
+                    w.Prim("OpticHoloBody", new Vector3(x, y + 0.11f, -0.76f), new Vector3(0.24f, 0.16f, 0.18f), steelDark, stall, false);
+                    w.Prim("OpticHoloGlass", new Vector3(x, y + 0.13f, -0.66f), new Vector3(0.17f, 0.11f, 0.015f), lens, stall, false);
+                    w.Prim("OpticHoloBase", new Vector3(x, y + 0.03f, -0.76f), new Vector3(0.2f, 0.04f, 0.22f), bodyDark, stall, false);
+                }
+                else if (i == 1)
+                {
+                    // Оптическая труба.
+                    w.ShapeEuler(PrimitiveType.Cylinder, "OpticTube", new Vector3(x, y + 0.11f, -0.76f), new Vector3(0.13f, 0.26f, 0.13f),
+                        new Vector3(0f, 0f, 90f), bodyDark, stall, false);
+                    w.ShapeEuler(PrimitiveType.Cylinder, "OpticTubeFront", new Vector3(x + 0.27f, y + 0.11f, -0.76f), new Vector3(0.17f, 0.035f, 0.17f),
+                        new Vector3(0f, 0f, 90f), steelDark, stall, false);
+                    w.ShapeEuler(PrimitiveType.Cylinder, "OpticTubeLens", new Vector3(x + 0.305f, y + 0.11f, -0.76f), new Vector3(0.14f, 0.01f, 0.14f),
+                        new Vector3(0f, 0f, 90f), lens, stall, false);
+                    w.Prim("OpticTubeMount", new Vector3(x, y + 0.03f, -0.76f), new Vector3(0.06f, 0.06f, 0.16f), steelDark, stall, false);
+                }
+                else if (i == 2)
+                {
+                    // Красная точка.
+                    w.Prim("OpticDotBody", new Vector3(x, y + 0.1f, -0.76f), new Vector3(0.17f, 0.14f, 0.2f), bodyDark, stall, false);
+                    w.Prim("OpticDotLens", new Vector3(x, y + 0.12f, -0.655f), new Vector3(0.11f, 0.1f, 0.015f), lensRed, stall, false);
+                    w.Prim("OpticDotBase", new Vector3(x, y + 0.03f, -0.76f), new Vector3(0.18f, 0.035f, 0.22f), steelDark, stall, false);
+                }
+                else
+                {
+                    // Призменный прицел.
+                    w.Prim("OpticPrismBody", new Vector3(x, y + 0.1f, -0.76f), new Vector3(0.16f, 0.18f, 0.24f), bodyDark, stall, false);
+                    w.Prim("OpticPrismLens", new Vector3(x, y + 0.14f, -0.635f), new Vector3(0.1f, 0.08f, 0.012f), lens, stall, false);
+                    w.Prim("OpticPrismBase", new Vector3(x, y + 0.025f, -0.76f), new Vector3(0.17f, 0.03f, 0.24f), steelDark, stall, false);
+                }
+            }
+
+            // Нижняя полка: глушители, магазины, приклады, дульные тормоза.
+            float sy = 1.42f;
+            // Глушители — три цилиндра разной длины.
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -1.5f + i * 0.3f;
+                w.ShapeEuler(PrimitiveType.Cylinder, "Suppressor" + i, new Vector3(x, sy + 0.09f, -0.74f), new Vector3(0.12f, 0.24f + i * 0.04f, 0.12f),
+                    new Vector3(0f, 0f, 90f), i == 2 ? steel : bodyDark, stall, false);
+                w.ShapeEuler(PrimitiveType.Cylinder, "SuppressorRing" + i, new Vector3(x + 0.2f + i * 0.04f, sy + 0.09f, -0.74f), new Vector3(0.13f, 0.025f, 0.13f),
+                    new Vector3(0f, 0f, 90f), brass, stall, false);
+            }
+            // Магазины — ряд из четырёх изогнутых коробок (наклонённые).
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -0.36f + i * 0.17f;
+                w.PrimEuler("Magazine" + i, new Vector3(x, sy + 0.12f, -0.74f), new Vector3(0.1f, 0.26f, 0.16f),
+                    new Vector3(0f, 0f, i % 2 == 0 ? 8f : -6f), i % 2 == 0 ? steelDark : bodyWarm, stall, false);
+                w.Prim("MagazineBase" + i, new Vector3(x + (i % 2 == 0 ? 0.02f : -0.02f), sy + 0.0f, -0.74f), new Vector3(0.12f, 0.03f, 0.18f), brass, stall, false);
+            }
+            // Приклады — два силуэта.
+            for (int i = 0; i < 2; i++)
+            {
+                float x = 0.46f + i * 0.42f;
+                w.Prim("StockBody" + i, new Vector3(x, sy + 0.11f, -0.74f), new Vector3(0.34f, 0.13f, 0.07f), i == 0 ? bodyWarm : bodyDark, stall, false);
+                w.Prim("StockButt" + i, new Vector3(x + 0.18f, sy + 0.07f, -0.74f), new Vector3(0.06f, 0.22f, 0.09f), steelDark, stall, false);
+                w.Prim("StockCheek" + i, new Vector3(x - 0.02f, sy + 0.19f, -0.74f), new Vector3(0.2f, 0.05f, 0.08f), bodyDark, stall, false);
+            }
+            // Дульные тормоза — три насадки.
+            for (int i = 0; i < 3; i++)
+            {
+                float x = 1.3f + i * 0.17f;
+                w.ShapeEuler(PrimitiveType.Cylinder, "MuzzleBrake" + i, new Vector3(x, sy + 0.09f, -0.74f), new Vector3(0.11f, 0.12f, 0.11f),
+                    new Vector3(0f, 0f, 90f), i == 1 ? steel : bodyDark, stall, false);
+                w.Prim("MuzzleBrakePort" + i, new Vector3(x, sy + 0.14f, -0.68f), new Vector3(0.04f, 0.03f, 0.04f), amberDark, stall, false);
+            }
+
+            // ---------- Товар на прилавке: тиски, ствол в работе, патроны, бирка ----------
+            w.Prim("ViseBase", new Vector3(-1.25f, 1.13f, 0.62f), new Vector3(0.34f, 0.07f, 0.28f), steelDark, stall, false);
+            w.Prim("ViseJawA", new Vector3(-1.34f, 1.22f, 0.62f), new Vector3(0.1f, 0.16f, 0.24f), steel, stall, false);
+            w.Prim("ViseJawB", new Vector3(-1.16f, 1.22f, 0.62f), new Vector3(0.1f, 0.16f, 0.24f), steel, stall, false);
+            w.ShapeEuler(PrimitiveType.Cylinder, "ViseScrew", new Vector3(-0.98f, 1.18f, 0.62f), new Vector3(0.05f, 0.16f, 0.05f),
+                new Vector3(0f, 0f, 90f), steelDark, stall, false);
+            w.ShapeEuler(PrimitiveType.Cylinder, "ViseHandle", new Vector3(-0.86f, 1.18f, 0.62f), new Vector3(0.03f, 0.14f, 0.03f),
+                new Vector3(0f, 0f, 0f), brass, stall, false);
+            // Ствол, зажатый в тисках.
+            w.ShapeEuler(PrimitiveType.Cylinder, "WorkBarrel", new Vector3(-1.25f, 1.27f, 0.55f), new Vector3(0.05f, 0.42f, 0.05f),
+                new Vector3(78f, 0f, 0f), bodyDark, stall, false);
+            w.ShapeEuler(PrimitiveType.Cylinder, "WorkSuppressor", new Vector3(-1.25f, 1.36f, 0.85f), new Vector3(0.09f, 0.15f, 0.09f),
+                new Vector3(78f, 0f, 0f), steelDark, stall, false);
+            // Коробка с патронами и россыпь патронов.
+            w.Prim("AmmoBox", new Vector3(-0.45f, 1.16f, 0.62f), new Vector3(0.42f, 0.15f, 0.28f), bodyWarm, stall, false);
+            w.Prim("AmmoBoxLabel", new Vector3(-0.45f, 1.24f, 0.62f), new Vector3(0.28f, 0.012f, 0.2f), cream, stall, false);
+            for (int i = 0; i < 5; i++)
+            {
+                w.Shape(PrimitiveType.Cylinder, "LooseRound" + i, new Vector3(-0.1f + i * 0.075f, 1.115f, 0.7f + (i % 2) * 0.05f),
+                    new Vector3(0.035f, 0.055f, 0.035f), brass, stall, false);
+            }
+            // Магазин и прицел на прилавке.
+            w.PrimEuler("ShowMagazine", new Vector3(0.5f, 1.2f, 0.62f), new Vector3(0.12f, 0.26f, 0.2f), new Vector3(0f, 0f, -9f), steelDark, stall, false);
+            w.ShapeEuler(PrimitiveType.Cylinder, "ShowScope", new Vector3(0.98f, 1.19f, 0.6f), new Vector3(0.11f, 0.26f, 0.11f),
+                new Vector3(0f, 0f, 90f), bodyDark, stall, false);
+            w.ShapeEuler(PrimitiveType.Cylinder, "ShowScopeLens", new Vector3(1.13f, 1.19f, 0.6f), new Vector3(0.13f, 0.02f, 0.13f),
+                new Vector3(0f, 0f, 90f), lens, stall, false);
+            w.PrimEuler("PriceCard", new Vector3(1.48f, 1.16f, 0.82f), new Vector3(0.24f, 0.15f, 0.03f), new Vector3(-16f, 0f, 0f), cream, stall, false);
+            w.PrimEuler("PriceCardMark", new Vector3(1.48f, 1.17f, 0.835f), new Vector3(0.14f, 0.05f, 0.012f), new Vector3(-16f, 0f, 0f), amberDark, stall, false);
+
+            // ---------- Стойка с бронежилетами справа (за прилавком, у боковины) ----------
+            var rack = new GameObject("ArmorRack").transform;
+            rack.SetParent(stall, false);
+            rack.localPosition = new Vector3(1.42f, 0f, -0.42f);
+            rack.localRotation = Quaternion.Euler(0f, -28f, 0f);
+            w.ShapeEuler(PrimitiveType.Cylinder, "ArmorBar", new Vector3(0f, 2.02f, 0f), new Vector3(0.055f, 0.52f, 0.055f),
+                new Vector3(0f, 0f, 90f), steelDark, rack, false);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                w.Shape(PrimitiveType.Cylinder, "ArmorLeg" + side, new Vector3(side * 0.5f, 1.02f, 0f),
+                    new Vector3(0.05f, 1.0f, 0.05f), steelDark, rack, false);
+                w.Shape(PrimitiveType.Cylinder, "ArmorFoot" + side, new Vector3(side * 0.5f, 0.035f, 0f),
+                    new Vector3(0.4f, 0.03f, 0.4f), steelDark, rack, false);
+            }
+            Material[] vests = { vestLight, vestMid, vestHeavy };
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -0.33f + i * 0.33f;
+                Material vm = vests[i];
+                // Плечики и крючок.
+                w.Prim("VestHook" + i, new Vector3(x, 1.97f, 0f), new Vector3(0.03f, 0.1f, 0.03f), brass, rack, false);
+                w.PrimEuler("VestHangerL" + i, new Vector3(x - 0.09f, 1.89f, 0f), new Vector3(0.025f, 0.2f, 0.025f),
+                    new Vector3(0f, 0f, -42f), steelDark, rack, false);
+                w.PrimEuler("VestHangerR" + i, new Vector3(x + 0.09f, 1.89f, 0f), new Vector3(0.025f, 0.2f, 0.025f),
+                    new Vector3(0f, 0f, 42f), steelDark, rack, false);
+                // Корпус жилета: спинка/грудь + боковые ремни.
+                w.Prim("Vest" + i, new Vector3(x, 1.5f, 0f), new Vector3(0.3f, 0.5f, 0.14f), vm, rack, false);
+                w.Prim("VestStrapL" + i, new Vector3(x - 0.14f, 1.78f, 0f), new Vector3(0.07f, 0.14f, 0.12f), vm, rack, false);
+                w.Prim("VestStrapR" + i, new Vector3(x + 0.14f, 1.78f, 0f), new Vector3(0.07f, 0.14f, 0.12f), vm, rack, false);
+                w.Prim("VestBelt" + i, new Vector3(x, 1.32f, 0.03f), new Vector3(0.32f, 0.06f, 0.16f), bodyDark, rack, false);
+                // У тяжёлого — стальные пластины, у среднего — подсумки, у лёгкого — стропы.
+                if (i == 0)
+                {
+                    for (int k = 0; k < 3; k++)
+                        w.Prim("VestStrap" + i + "_" + k, new Vector3(x, 1.38f + k * 0.13f, 0.075f), new Vector3(0.3f, 0.035f, 0.02f), bodyWarm, rack, false);
+                }
+                else if (i == 1)
+                {
+                    for (int k = 0; k < 3; k++)
+                        w.Prim("VestPouch" + i + "_" + k, new Vector3(x - 0.09f + k * 0.09f, 1.36f, 0.085f), new Vector3(0.08f, 0.13f, 0.05f), bodyDark, rack, false);
+                    w.Prim("VestPlate" + i, new Vector3(x, 1.6f, 0.075f), new Vector3(0.22f, 0.2f, 0.03f), steelDark, rack, false);
+                }
+                else
+                {
+                    w.Prim("VestPlateA" + i, new Vector3(x, 1.63f, 0.075f), new Vector3(0.24f, 0.18f, 0.04f), steel, rack, false);
+                    w.Prim("VestPlateB" + i, new Vector3(x, 1.44f, 0.075f), new Vector3(0.24f, 0.14f, 0.04f), steel, rack, false);
+                    w.Prim("VestCollar" + i, new Vector3(x, 1.77f, 0.02f), new Vector3(0.26f, 0.08f, 0.18f), vm, rack, false);
+                    w.Prim("VestTag" + i, new Vector3(x, 1.63f, 0.1f), new Vector3(0.09f, 0.05f, 0.012f), amber, rack, false);
+                }
+            }
+
+            // ---------- Лампа ----------
+            var lampGo = new GameObject("ModStallLight").transform;
+            lampGo.SetParent(stall, false);
+            lampGo.localPosition = new Vector3(1.15f, 1.95f, 0.6f);
+            var lamp = lampGo.gameObject.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.color = new Color(1f, 0.82f, 0.56f);
+            lamp.intensity = 2.3f;
+            lamp.range = 10f;
+            lamp.shadows = LightShadows.None;
+
+            // ---------- Оружейник за прилавком ----------
+            CampNpc.Create(w, stall, new Vector3(0.06f, 0.02f, -0.38f), 0f, true);
+
+            // Точка взаимодействия E — перед прилавком.
+            var stationGo = new GameObject("ModShopStation");
+            stationGo.transform.SetParent(stall, false);
+            stationGo.transform.localPosition = new Vector3(0f, 0f, 1.18f);
+            stationGo.AddComponent<ModShopStation>();
         }
 
         private static void WorkbenchProps(WorldGenerator w, Transform parent, Vector3 localPos, float yaw)

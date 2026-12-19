@@ -20,13 +20,19 @@ namespace Lazarus
         public static readonly Vector3 CampPathStart = new Vector3(-33f, 0f, -40f);
         public static readonly Vector3 CampPathEnd = new Vector3(-7f, 0f, -40f);
 
-        // Ларьки в лагере: апгрейды и гардероб стоят рядом, кейс-рулетка — ровно между ними.
-        public static readonly Vector3 CampTraderStall = new Vector3(-6f, 0f, -2.2f);
-        public const float CampTraderStallYaw = 52f;
-        public static readonly Vector3 CampClothingStall =
-            CampTraderStall + Quaternion.Euler(0f, CampTraderStallYaw, 0f) * new Vector3(-7.0f, 0f, 0.15f);
-        public static readonly Vector3 CampLootCase =
-            CampTraderStall + Quaternion.Euler(0f, CampTraderStallYaw, 0f) * new Vector3(-3.5f, 0f, 1.15f);
+        // Три ларька лагеря стоят полукругом вокруг костра (радиус 9 м), фасадами к огню.
+        // Порядок по дуге (слева направо, если смотреть от костра): мастерская модификаций → гардероб → торговец.
+        // Координаты локальные для лагеря (костёр в (0, 0, 0)).
+        public static readonly Vector3 CampTraderStall = new Vector3(-2.329f, 0f, 8.693f);
+        public const float CampTraderStallYaw = 165f;
+        public static readonly Vector3 CampClothingStall = new Vector3(-7.794f, 0f, 4.5f);
+        public const float CampClothingStallYaw = 120f;
+        public static readonly Vector3 CampModStall = new Vector3(-8.863f, 0f, -1.563f);
+        public const float CampModStallYaw = 80f;
+        // Кейс-рулетка — между ларьком с оружием (мастерская модификаций) и гардеробом,
+        // на той же дуге радиуса 9 м, левее гардероба; передней панелью к костру.
+        public static readonly Vector3 CampLootCase = new Vector3(-8.863f, 0f, 1.563f);
+        public const float CampLootCaseYaw = 100f;
 
         // Дом на колёсах стоит у дороги севернее тропинки к лагерю (вся площадка в ровном коридоре дороги).
         public static readonly Vector3 RvParking = new Vector3(-7.7f, 0f, -29.5f);
